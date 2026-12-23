@@ -19,6 +19,7 @@ SchoolDekho implements a clean Next.js 14 App Router route architecture.
 | **`/admin/applications`** | Module C | Dynamic (SSR) | `app/admin/applications/page.tsx` | Platform administrator review queue with executive metrics, status tabs (`UNDER_REVIEW`, `ACTION_REQUIRED`, etc.), and search. |
 | **`/admin/applications/[id]`**| Module C | Dynamic (SSR) | `app/admin/applications/[id]/page.tsx`| Detailed institutional audit dossier inspecting statutory compliance certificates, representative contacts, and audit decision modal. |
 | **`/admin/reviews`** | Module C | Dynamic (SSR) | `app/admin/reviews/page.tsx` | Admin moderation portal for reviewing pending parent feedback, community flags, and auto-blocked spam with risk score signals. |
+| **`/admin/firebase-publish`** | Module C | Dynamic (Client Firebase) | `app/admin/firebase-publish/page.tsx` | Admin-only tool to mirror approved private Firebase school records into the public discovery collection. |
 | **`/api/documents/upload`** | Module C | Dynamic API | `app/api/documents/upload/route.ts` | Private statutory certificate upload handler writing into `private_uploads/` outside `public/`. |
 | **`/_not-found`** | Global | Static | Next.js Built-in | 404 boundary rendered when accessing non-existent routes or unapproved school slugs. |
 

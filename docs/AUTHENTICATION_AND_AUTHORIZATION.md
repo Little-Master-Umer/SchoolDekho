@@ -8,7 +8,7 @@ The Web app uses Firebase Authentication with Google sign-in in the same Firebas
 | --- | --- | --- |
 | `PARENT` | Default for an authenticated account without an admin document or school record. | Browse public schools, maintain a private shortlist, request visits, and submit reviews. |
 | `SCHOOL_REPRESENTATIVE` | The signed-in UID owns one or more records under `/users/{uid}/schools`. | Submit and manage owned school applications and respond to school-specific inquiries/visits. |
-| `PLATFORM_ADMIN` | The web role selector requires `/admins/{uid}` to exist. Firestore rules also recognize the verified bootstrap email for rule checks, but that alone does not currently reveal admin navigation in the web UI. | Review applications, manage publication state, and moderate records. |
+| `PLATFORM_ADMIN` | `/admins/{uid}` exists, or the verified bootstrap email matches the configured administrator email. | Review applications, manage publication state, and moderate records. |
 
 The client never writes `/admins/{uid}`. Administrator documents are provisioned out-of-band by a trusted project administrator. The bootstrap email is only accepted when Firebase reports `email_verified == true`.
 

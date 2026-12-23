@@ -5,6 +5,7 @@ import {
 } from "../lib/validation/school";
 import {
   mapApplicationToSchoolRecord,
+  projectApprovedSchoolToPublicRecord,
   toPublicSchoolRecord,
 } from "../lib/firebase/schoolSchema";
 
@@ -86,6 +87,35 @@ test("rejects values that violate the Firestore school field limits", () => {
       ...validApplication(),
       maxAnnualFee: 50000,
     })
+  );
+});
+
+test("publishes only approved public fields from a private school record", () => {
+  const privateSchool = mapApplicationToSchoolRecord(validApplication(), {
+    userId: "firebase-user-1",
+    slug: "north-star-school",
+    heroImageKey: "campus-image-1",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+  });
+  const published = projectApprovedSchoolToPublicRecord(
+    {
+      ...privateSchool,
+      status: "APPROVED",
+      internalNotes: "Confidential review notes",
+      privateField: "Must not be published",
+    },
+    privateSchool.userId
+  );
+
+  assert.equal(published.ownerUid, "firebase-user-1");
+  assert.equal(published.status, "APPROVED");
+  assert.equal("userId" in published, false);
+  assert.equal("documents" in published, false);
+  assert.equal("internalNotes" in published, false);
+  assert.equal("privateField" in published, false);
+  assert.throws(() =>
+    projectApprovedSchoolToPublicRecord(privateSchool, privateSchool.userId)
   );
 });
 

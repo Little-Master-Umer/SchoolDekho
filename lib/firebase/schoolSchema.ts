@@ -102,6 +102,69 @@ export const PublicSchoolRecordSchema = SchoolRecordFields.omit({
 
 export type PublicSchoolRecord = z.infer<typeof PublicSchoolRecordSchema>;
 
+const publicSchoolFields = [
+  "slug",
+  "name",
+  "city",
+  "area",
+  "address",
+  "postalCode",
+  "establishedYear",
+  "tagline",
+  "overview",
+  "curricula",
+  "schoolType",
+  "studentTeacherRatio",
+  "minAnnualFee",
+  "maxAnnualFee",
+  "admissionFee",
+  "securityDeposit",
+  "transportFee",
+  "billingCycle",
+  "featured",
+  "heroImageKey",
+  "galleryImageKeys",
+  "grades",
+  "facilities",
+  "contactPhone",
+  "contactEmail",
+  "mapCoordinates",
+] as const;
+
+function readStoredTimestamp(value: unknown, field: string): Date {
+  if (value instanceof Date) return value;
+  if (
+    value &&
+    typeof value === "object" &&
+    "toDate" in value &&
+    typeof value.toDate === "function"
+  ) {
+    return value.toDate() as Date;
+  }
+  throw new Error(`School record has an invalid ${field} timestamp.`);
+}
+
+export function projectApprovedSchoolToPublicRecord(
+  source: Record<string, unknown>,
+  ownerUid: string
+): PublicSchoolRecord {
+  if (source.status !== "APPROVED" || source.userId !== ownerUid) {
+    throw new Error("Only an owner's approved school can be published.");
+  }
+
+  const publicFields = Object.fromEntries(
+    publicSchoolFields.map((field) => [field, source[field]])
+  );
+
+  return PublicSchoolRecordSchema.parse({
+    ...publicFields,
+    ownerUid,
+    status: "APPROVED",
+    createdAt: readStoredTimestamp(source.createdAt, "createdAt"),
+    updatedAt: readStoredTimestamp(source.updatedAt, "updatedAt"),
+  });
+}
+
 export function toPublicSchoolRecord(
   school: SchoolRecord,
   ownerUid: string

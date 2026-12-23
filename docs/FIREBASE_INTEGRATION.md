@@ -29,7 +29,7 @@ The Android per-user school record remains the representative-owned source:
 
 To keep public discovery possible without exposing private application fields, approved applications are mirrored to `/schools/{schoolId}`. Only approved public fields are copied; document metadata, `userId`, `actionReason`, and `internalNotes` are excluded. Public reviews are mirrored to `/schools/{schoolId}/reviews/{reviewId}`. Admissions inquiries live at `/schools/{schoolId}/inquiries/{inquiryId}` and are readable only by the submitting parent, that school's representative, and admins. These additional paths are the agreed extension to the Android-only per-user rules.
 
-Admin status changes must keep the representative's private school record and the public `/schools` mirror consistent. When a school becomes suspended or otherwise unpublished, its public mirror must be removed. The current school application submission creates the private record and initial status-history event; the cross-user workflows and publication mirroring are still being migrated from the legacy Prisma repositories.
+The Admin Applications page includes an administrator-only action to mirror all currently approved per-user school records into `/schools`. It projects only the public schema, excluding document metadata and private notes. This is a one-time sync action: the legacy Prisma admin decision workflow does not yet keep public mirrors synchronized automatically when a school is approved, suspended, or otherwise unpublished.
 
 ## Web-to-Firestore School Mapping
 

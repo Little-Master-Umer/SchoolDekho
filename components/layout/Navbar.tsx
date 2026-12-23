@@ -113,6 +113,13 @@ export function Navbar() {
                   <ShieldAlert className="w-4 h-4 text-brass-600" />
                   <span>Reviews & Spam</span>
                 </Link>
+                <Link
+                  href="/admin/firebase-publish"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-forest-900/30 text-forest-950 hover:bg-forest-900 hover:text-ivory-50 transition-all"
+                >
+                  <Building2 className="w-4 h-4 text-brass-600" />
+                  <span>Publish Schools</span>
+                </Link>
               </div>
             ) : currentUser.role === "SCHOOL_REPRESENTATIVE" ? (
               <div className="flex items-center gap-2">

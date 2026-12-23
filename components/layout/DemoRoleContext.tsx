@@ -33,6 +33,7 @@ import {
   getFirebaseClient,
   getFirebaseConfigurationError,
 } from "@/lib/firebase/client";
+import { isBootstrapAdmin } from "@/lib/firebase/roles";
 
 interface DemoAuthContextType {
   currentUser: DemoUser;
@@ -129,7 +130,7 @@ export function DemoAuthProvider({ children }: { children: React.ReactNode }) {
               ),
             ]);
             setRole(
-              adminRecord.exists()
+              adminRecord.exists() || isBootstrapAdmin(user)
                 ? "PLATFORM_ADMIN"
                 : representativeSchools.empty
                   ? "PARENT"
