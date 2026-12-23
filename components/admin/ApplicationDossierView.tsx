@@ -2,9 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { DecisionModal } from "./DecisionModal";
-import { verifyDocumentAction } from "@/app/actions/applicationActions";
+import {
+  updateFirebaseDocumentStatus,
+  type ApplicationPortalSchool,
+} from "@/lib/firebase/applicationPortalRepository";
 import {
   ShieldCheck,
   MapPin,
@@ -20,11 +22,14 @@ import {
 import { formatDate, formatExactPKR } from "@/lib/utils";
 
 interface ApplicationDossierViewProps {
-  application: any;
+  application: ApplicationPortalSchool;
+  onUpdated: () => void;
 }
 
-export function ApplicationDossierView({ application }: ApplicationDossierViewProps) {
-  const router = useRouter();
+export function ApplicationDossierView({
+  application,
+  onUpdated,
+}: ApplicationDossierViewProps) {
   const [decisionModalOpen, setDecisionModalOpen] = useState(false);
   const [docUpdatingId, setDocUpdatingId] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
@@ -48,13 +53,23 @@ export function ApplicationDossierView({ application }: ApplicationDossierViewPr
     }
 
     setDocUpdatingId(documentId);
-    const res = await verifyDocumentAction(documentId, application.id, status, reason);
-    setDocUpdatingId(null);
-
-    if (!res.success) {
-      setDocError(res.error || "Failed to update document status.");
-    } else {
-      router.refresh();
+    try {
+      await updateFirebaseDocumentStatus(
+        application.id,
+        application.ownerUid,
+        documentId,
+        status,
+        reason
+      );
+      onUpdated();
+    } catch (error) {
+      setDocError(
+        error instanceof Error
+          ? error.message
+          : "Failed to update document status."
+      );
+    } finally {
+      setDocUpdatingId(null);
     }
   };
 
@@ -173,7 +188,11 @@ export function ApplicationDossierView({ application }: ApplicationDossierViewPr
               </div>
               <div>
                 <span className="text-charcoal-500 font-semibold block">Campus Area</span>
-                <span className="font-bold text-charcoal-900">{application.campusSizeAcres} Acres</span>
+                <span className="font-bold text-charcoal-900">
+                  {application.campusSizeAcres
+                    ? `${application.campusSizeAcres} Acres`
+                    : "Not provided"}
+                </span>
               </div>
             </div>
           </div>
@@ -302,32 +321,23 @@ export function ApplicationDossierView({ application }: ApplicationDossierViewPr
             )}
           </div>
 
-          {/* Private Internal Reviews */}
-          {application.reviews && application.reviews.length > 0 && (
+          {/* Current Private Review Notes */}
+          {(application.actionReason || application.internalNotes) && (
             <div className="bg-ivory-50 rounded-2xl p-5 border border-ivory-300 shadow-subtle space-y-3 text-xs">
               <div className="flex items-center gap-1.5 pb-2 border-b border-ivory-200">
                 <Lock className="w-3.5 h-3.5 text-brass-600" />
                 <h4 className="font-serif font-bold text-charcoal-900 text-sm">
-                  Internal Auditor Notes (Private)
+                  Current Private Review Notes
                 </h4>
               </div>
-              <div className="space-y-2.5">
-                {application.reviews.map((rev: any) => (
-                  <div key={rev.id} className="p-3 rounded-xl bg-ivory-100 border border-ivory-300 space-y-1">
-                    <div className="flex items-center justify-between text-[10px] text-charcoal-500">
-                      <span>{rev.reviewer?.name || "Officer"}</span>
-                      <span>{formatDate(rev.createdAt)}</span>
-                    </div>
-                    <div className="font-bold text-forest-950">{rev.decision}</div>
-                    {rev.reason && <p className="text-[11px] text-charcoal-700">{rev.reason}</p>}
-                    {rev.internalNotes && (
-                      <p className="text-[11px] text-amber-900 bg-amber-50 px-2 py-1 rounded border border-amber-200 mt-1">
-                        Internal: {rev.internalNotes}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {application.actionReason && (
+                <p className="text-charcoal-700">{application.actionReason}</p>
+              )}
+              {application.internalNotes && (
+                <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900">
+                  Internal: {application.internalNotes}
+                </p>
+              )}
             </div>
           )}
 
@@ -364,6 +374,7 @@ export function ApplicationDossierView({ application }: ApplicationDossierViewPr
         currentStatus={application.status}
         isOpen={decisionModalOpen}
         onClose={() => setDecisionModalOpen(false)}
+        onUpdated={onUpdated}
       />
     </div>
   );

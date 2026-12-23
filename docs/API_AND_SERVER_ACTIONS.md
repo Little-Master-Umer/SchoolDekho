@@ -1,79 +1,26 @@
-# API & Server Actions — SchoolDekho
+# API, Firebase Repositories & Legacy Server Actions
 
-SchoolDekho uses **Next.js Server Actions** (`"use server"`) for mutations and typed **Server Repositories** for data fetching, eliminating traditional REST boilerplate while enforcing end-to-end type safety.
+Public discovery and authenticated portal data are accessed through the Firebase client SDK. Firestore and Storage Security Rules are the authorization boundary; client role gates are for presentation only.
 
----
+## Firebase Data Repositories
 
-## 1. Server Actions (`app/actions/applicationActions.ts`)
+| Repository | Portal operations |
+| --- | --- |
+| `lib/repositories/schoolRepository.ts` | Approved public-school discovery, profiles, related schools, and published review summaries. |
+| `lib/firebase/applicationPortalRepository.ts` | Private school application reads, status history, administrator decisions, document metadata verification, and public-school mirrors. |
+| `lib/firebase/bookingPortalRepository.ts` | Parent tour requests/inquiries, parent visit history, and representative booking/inquiry operations. |
+| `lib/firebase/reviewPortalRepository.ts` | Published review reads, strict review submissions, administrator moderation, and school replies. |
+| `lib/firebase/authorization.ts` | Signed-in-user and verified administrator checks before protected client operations. |
 
-### `submitNewApplicationAction(data, userId)`
-- **Purpose**: Creates a new school onboarding application with `SUBMITTED` status.
-- **Parameters**:
-  - `data`: `FullSchoolApplicationInput` (validated by `FullSchoolApplicationSchema`).
-  - `userId`: `string` (ID of the submitting representative).
-- **Return Type**:
-  ```ts
-  Promise<{ success: boolean; schoolId?: string; slug?: string; error?: string }>
-  ```
-- **Side Effects**: Invalidates `/admin/applications` and `/school/application` paths.
+The repositories validate records before mapping or writing them. Booking statuses/slots and review moderation values must remain within the shared Android/Web Firestore schema. See [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md) and `firestore.rules`.
 
-### `resubmitCorrectionsAction(input, userId)`
-- **Purpose**: Allows a school representative to respond to an `ACTION_REQUIRED` notice with updated school fields, an optional newly uploaded certificate, and mandatory clarification notes.
-- **Parameters**:
-  - `input`: `CorrectionResubmissionInput` (validated by `CorrectionResubmissionSchema`)
-  - `userId`: `string`
-- **Return Type**:
-  ```ts
-  Promise<{ success: boolean; schoolId?: string; error?: string }>
-  ```
-- **Side Effects**: Transitions status back to `SUBMITTED`; logs history; revalidates admin and representative paths.
+## Authentication and Hosting
 
-### `submitAdminDecisionAction(input, reviewerId)`
-- **Purpose**: Executes an administrative compliance decision (`UNDER_REVIEW`, `APPROVED`, `ACTION_REQUIRED`, `REJECTED`, `SUSPENDED`).
-- **Parameters**:
-  - `input`: `AdminReviewDecisionInput` (validated by `AdminReviewDecisionSchema`).
-  - `reviewerId`: `string` (ID of the auditor).
-- **Return Type**:
-  ```ts
-  Promise<{ success: boolean; schoolId?: string; status?: string; error?: string }>
-  ```
-- **Side Effects**: Atomic transaction updating `School`, creating `VerificationReview`, and appending `ApplicationStatusHistory`. Revalidates `/`, `/schools`, `/schools/[slug]`, and `/admin/*`.
+- The browser signs in with Google through Firebase Authentication.
+- Firebase client operations use the configured named Firestore database.
+- Admin and school-owner writes are checked again by Firestore Security Rules; never rely on a caller-supplied user ID or the UI role alone.
+- The old unauthenticated local-disk document upload endpoint has been removed. School documents upload directly to the private Firebase Storage path through `lib/firebase/storage.ts`.
 
-### `verifyDocumentAction(documentId, schoolId, verificationStatus, rejectionReason?)`
-- **Purpose**: Marks an individual `SchoolDocument` as `VERIFIED` or `REJECTED` (mandatory reason when flagging deficiency).
-- **Return Type**:
-  ```ts
-  Promise<{ success: boolean; error?: string }>
-  ```
+## Legacy Server Actions
 
----
-
-## 2. HTTP Route Handlers
-
-### `POST /api/documents/upload` (`app/api/documents/upload/route.ts`)
-- Validates `multipart/form-data` certificate uploads (`application/pdf`, `image/jpeg`, `image/png`, `<= 10 MB`), writes the binary into `private_uploads/` (outside `public/`), and returns safe metadata + `private-vault://...` storage reference.
-
----
-
-## 2. Server Repositories (`lib/repositories/*`)
-
-### `schoolRepository.ts` (Public Discovery & Profiles)
-- `getPublishedSchools(limit = 12)`: Retrieves approved institutions with image and fee relations.
-- `getFeaturedSchools(limit = 4)`: Retrieves approved schools where `isFeatured === true`.
-- `searchPublishedSchools(filters)`: Executes multi-attribute query on approved schools matching query string, city, curricula, formats, and tuition brackets.
-- `getPublishedSchoolBySlug(slug)`: Retrieves single approved school with complete campus, facilities, fees, and image relations. Returns `null` if unapproved.
-- `getRelatedSchools(currentSchoolId, city, curriculum, limit = 3)`: Contextual recommendations for similar approved schools.
-- `getDistinctCities()`: Returns alphabetical list of cities containing approved schools.
-
-### `applicationRepository.ts` (Representative Operations)
-- `createSchoolApplication(data, representativeUserId)`: Executes atomic multi-table creation transaction.
-- `getApplicationsForRepresentative(userId)`: Retrieves all school applications linked to a representative user.
-- `getApplicationForRepresentative(userId)`: Retrieves the primary/latest school application linked to a representative user.
-- `resubmitApplicationWithCorrections(input, userId)`: Updates school fields, attaches optional replacement certificate, and transitions status back to `SUBMITTED`.
-
-### `adminRepository.ts` (Compliance & Auditing)
-- `getApplicationMetrics()`: Returns counts for total, submitted, in-review, action-required, approved, rejected, and suspended.
-- `getApplicationsForReview(filterStatus?, search?)`: Queries queue with optional status and search filters.
-- `getApplicationDossierById(id)`: Retrieves comprehensive dossier including private document vault files and complete audit history.
-- `executeApplicationReviewDecision(input, reviewerId)`: Executes transactional decision logic.
-- `updateDocumentVerificationStatus(documentId, verificationStatus, rejectionReason?)`: Updates individual certificate verification state.
+`app/actions/*` and several Prisma repositories remain in the repository for legacy development. They are not used by the migrated discovery, parent, representative, or admin portal screens. Do not connect new production portal flows to those SQLite-backed actions; migrate or remove any remaining legacy operation before exposing it as a production feature.

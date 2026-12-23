@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { MessageSquare, X, CheckCircle2, AlertCircle, Send } from "lucide-react";
 import Link from "next/link";
 import { useDemoAuth } from "@/components/layout/DemoRoleContext";
-import { submitSchoolInquiryAction } from "@/app/actions/communityActions";
+import { createFirebaseSchoolInquiry } from "@/lib/firebase/bookingPortalRepository";
 
 interface SchoolInquiryModalProps {
   schoolId: string;
@@ -37,23 +37,24 @@ export function SchoolInquiryModal({
     setIsSubmitting(true);
     setError(null);
 
-    const res = await submitSchoolInquiryAction(
-      {
+    try {
+      await createFirebaseSchoolInquiry({
         schoolId,
         parentName,
         parentEmail,
         parentPhone,
         subject,
         message,
-      },
-      currentUser.role === "PARENT" ? currentUser.id : "user-parent-demo"
-    );
-
-    setIsSubmitting(false);
-    if (res.success) {
+      });
       setSent(true);
-    } else {
-      setError(res.error || "Failed to send inquiry.");
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Failed to send inquiry."
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

@@ -1,6 +1,6 @@
 # Database Design — SchoolDekho
 
-SchoolDekho currently has a **hybrid persistence layer**. Firebase is used for Google Authentication, the Android-shared named Firestore database, approved-school discovery, user shortlists, representative school submissions, and Firebase Storage. Several older administration, review, tour, and inquiry workflows still use Prisma with local SQLite (`prisma/dev.db`) and have not yet been migrated.
+SchoolDekho has a **hybrid repository codebase**. Firebase is the persistence layer for public discovery and profile reviews, parent visits and inquiries, representative applications and admissions operations, and administrator application/review portals. Prisma with local SQLite (`prisma/dev.db`) remains only for legacy repositories, actions, and demo seeding; the migrated portal pages do not query it.
 
 The Firestore paths, field mapping, and cutover boundary are documented in [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md).
 
@@ -54,38 +54,8 @@ All consequential multi-step database mutations use `prisma.$transaction`:
 
 ---
 
-## 5. SQLite to PostgreSQL Production Migration Plan
+## 5. Legacy Relational Persistence Boundary
 
-When deploying to a production serverless or containerized environment (e.g., AWS, Vercel with Neon/Supabase):
+Do not use the local SQLite database as a production data source. The Firebase-backed portals require no Prisma `DATABASE_URL` on Vercel. If a remaining legacy relational feature must become production functionality, first decide whether it should be migrated into the shared Firestore contract or separately provisioned as a hosted PostgreSQL service. Coordinate any Firestore schema additions with the Android app.
 
-### Step 1: Schema Provider Change
-Update `prisma/schema.prisma`:
-```prisma
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
-```
-
-### Step 2: Native Enum Conversion
-Convert status string constants into native PostgreSQL enums:
-```prisma
-enum ApplicationStatus {
-  DRAFT
-  SUBMITTED
-  UNDER_REVIEW
-  APPROVED
-  ACTION_REQUIRED
-  REJECTED
-  SUSPENDED
-}
-```
-
-### Step 3: Migration Generation
-```bash
-# Generate clean PostgreSQL migration SQL
-npx prisma migrate dev --name init_postgresql
-```
-
-### Step 4: Data Export & Import
-Use a migration script (`pgloader` or a typed Node script reading from SQLite and inserting into PostgreSQL) to migrate existing seed records without primary key collisions.
+Prisma migrations and seed records currently apply only to `prisma/dev.db`; they do not publish or populate the shared Firebase database.

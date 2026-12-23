@@ -325,10 +325,18 @@ service cloud.firestore {
         allow get, list: if resource.data.moderationStatus == 'PUBLISHED';
         allow create: if signedIn() &&
           validDocumentId(reviewId) &&
-          validReview(request.resource.data, request.auth.uid, schoolId) &&
+          validReview(
+            request.resource.data,
+            request.resource.data.userId,
+            schoolId
+          ) &&
           getAfter(
-            /databases/$(database)/documents/users/$(request.auth.uid)/reviews/$(reviewId)
-          ).data == request.resource.data;
+            /databases/$(database)/documents/users/$(request.resource.data.userId)/reviews/$(reviewId)
+          ).data == request.resource.data &&
+          (
+            isAdmin() ||
+            request.resource.data.userId == request.auth.uid
+          );
         allow update: if isAdmin()
           ? validReview(request.resource.data, resource.data.userId, schoolId)
           : managesSchool(schoolId) &&

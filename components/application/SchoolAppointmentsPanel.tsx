@@ -19,36 +19,33 @@ import {
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import {
-  updateAppointmentStatusAction,
-  respondToInquiryAction,
-  replyToReviewAction,
-} from "@/app/actions/communityActions";
+  formatTourSlot,
+  respondToFirebaseInquiry,
+  updateFirebaseTourBooking,
+  type SchoolRepresentativeDashboardData,
+} from "@/lib/firebase/bookingPortalRepository";
+import { replyToFirebaseSchoolReview } from "@/lib/firebase/reviewPortalRepository";
 
 interface SchoolAppointmentsPanelProps {
   repName: string;
-  repUserId: string;
-  schools: any[];
+  schools: SchoolRepresentativeDashboardData["schools"];
   selectedSchoolId?: string;
-  appointments: any[];
-  inquiries: any[];
-  reviews: any[];
-  metrics: {
-    totalAppointments: number;
-    requestedAppointments: number;
-    confirmedAppointments: number;
-    openInquiries: number;
-  };
+  appointments: SchoolRepresentativeDashboardData["appointments"];
+  inquiries: SchoolRepresentativeDashboardData["inquiries"];
+  reviews: SchoolRepresentativeDashboardData["reviews"];
+  metrics: SchoolRepresentativeDashboardData["metrics"];
+  onDataChanged: () => void;
 }
 
 export function SchoolAppointmentsPanel({
   repName,
-  repUserId,
   schools,
   selectedSchoolId,
   appointments,
   inquiries,
   reviews,
   metrics,
+  onDataChanged,
 }: SchoolAppointmentsPanelProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"appointments" | "inquiries" | "reviews">(
@@ -57,11 +54,13 @@ export function SchoolAppointmentsPanel({
 
   // Appointment inline edit state
   const [editingAptId, setEditingAptId] = useState<string | null>(null);
-  const [aptStatus, setAptStatus] = useState<
-    "CONFIRMED" | "RESCHEDULED" | "COMPLETED" | "CANCELLED"
-  >("CONFIRMED");
-  const [confirmedSlot, setConfirmedSlot] = useState("");
-  const [schoolNote, setSchoolNote] = useState("");
+  const [aptStatus, setAptStatus] = useState<"CONFIRMED" | "CANCELLED">(
+    "CONFIRMED"
+  );
+  const [preferredDate, setPreferredDate] = useState("");
+  const [preferredSlot, setPreferredSlot] = useState<
+    "MORNING_0930" | "MIDDAY_1130" | "AFTERNOON_1400"
+  >("MORNING_0930");
   const [savingApt, setSavingApt] = useState(false);
 
   // Inquiry inline reply state
@@ -76,12 +75,14 @@ export function SchoolAppointmentsPanel({
 
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const startEditingAppointment = (apt: any) => {
+  const startEditingAppointment = (
+    apt: SchoolRepresentativeDashboardData["appointments"][number]
+  ) => {
     setActionError(null);
     setEditingAptId(apt.id);
-    setAptStatus(apt.status === "REQUESTED" ? "CONFIRMED" : apt.status);
-    setConfirmedSlot(apt.confirmedSlot || `${apt.preferredDate} • ${apt.preferredWindow}`);
-    setSchoolNote(apt.schoolResponseNote || "");
+    setAptStatus(apt.status === "CANCELLED" ? "CANCELLED" : "CONFIRMED");
+    setPreferredDate(apt.preferredDate);
+    setPreferredSlot(apt.preferredSlot);
   };
 
   const handleSaveAppointment = async (e: React.FormEvent) => {
@@ -90,23 +91,27 @@ export function SchoolAppointmentsPanel({
     setSavingApt(true);
     setActionError(null);
 
-    const res = await updateAppointmentStatusAction(
-      {
-        appointmentId: editingAptId,
+    try {
+      const appointment = appointments.find((entry) => entry.id === editingAptId);
+      if (!appointment) throw new Error("Campus visit request not found.");
+      await updateFirebaseTourBooking({
+        schoolId: appointment.school.id,
+        bookingId: editingAptId,
         status: aptStatus,
-        confirmedSlot,
-        schoolResponseNote: schoolNote,
-      },
-      repUserId
-    );
-
-    setSavingApt(false);
-    if (!res.success) {
-      setActionError(res.error || "Could not update appointment.");
+        preferredDate,
+        preferredSlot,
+      });
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not update appointment."
+      );
+      setSavingApt(false);
       return;
     }
 
+    setSavingApt(false);
     setEditingAptId(null);
+    onDataChanged();
     router.refresh();
   };
 
@@ -116,23 +121,29 @@ export function SchoolAppointmentsPanel({
     setSavingInquiry(true);
     setActionError(null);
 
-    const res = await respondToInquiryAction(
-      {
+    try {
+      const inquiry = inquiries.find((entry) => entry.id === replyingInquiryId);
+      if (!inquiry) throw new Error("Admissions inquiry not found.");
+      await respondToFirebaseInquiry({
+        schoolId: inquiry.school.id,
         inquiryId: replyingInquiryId,
         responseText: inquiryResponse,
         status: "RESPONDED",
-      },
-      repUserId
-    );
-
-    setSavingInquiry(false);
-    if (!res.success) {
-      setActionError(res.error || "Failed to send inquiry response.");
+      });
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : "Failed to send inquiry response."
+      );
+      setSavingInquiry(false);
       return;
     }
 
+    setSavingInquiry(false);
     setReplyingInquiryId(null);
     setInquiryResponse("");
+    onDataChanged();
     router.refresh();
   };
 
@@ -142,16 +153,28 @@ export function SchoolAppointmentsPanel({
     setSavingReviewReply(true);
     setActionError(null);
 
-    const res = await replyToReviewAction(replyingReviewId, reviewReplyText, repUserId);
-    setSavingReviewReply(false);
-
-    if (!res.success) {
-      setActionError(res.error || "Failed to post official response.");
+    try {
+      const review = reviews.find((entry) => entry.id === replyingReviewId);
+      if (!review) throw new Error("Published parent review not found.");
+      await replyToFirebaseSchoolReview({
+        schoolId: review.school.id,
+        reviewId: replyingReviewId,
+        schoolReply: reviewReplyText,
+      });
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : "Failed to post official response."
+      );
+      setSavingReviewReply(false);
       return;
     }
 
+    setSavingReviewReply(false);
     setReplyingReviewId(null);
     setReviewReplyText("");
+    onDataChanged();
     router.refresh();
   };
 
@@ -400,13 +423,12 @@ export function SchoolAppointmentsPanel({
                     )}
                   </div>
                   <div>
-                    <span className="text-charcoal-500 font-semibold block">Confirmed Slot & Admissions Note</span>
+                    <span className="text-charcoal-500 font-semibold block">Confirmed Visit Slot</span>
                     <span className="font-medium text-forest-900 block">
-                      {apt.confirmedSlot || "Pending slot confirmation"}
+                      {apt.status === "CONFIRMED"
+                        ? `${apt.preferredDate} • ${formatTourSlot(apt.preferredSlot)}`
+                        : "Pending slot confirmation"}
                     </span>
-                    {apt.schoolResponseNote && (
-                      <p className="text-[11px] text-charcoal-700 mt-1">{apt.schoolResponseNote}</p>
-                    )}
                   </div>
                 </div>
 
@@ -423,25 +445,27 @@ export function SchoolAppointmentsPanel({
                         </label>
                         <select
                           value={aptStatus}
-                          onChange={(e) => setAptStatus(e.target.value as any)}
+                          onChange={(e) =>
+                            setAptStatus(
+                              e.target.value as "CONFIRMED" | "CANCELLED"
+                            )
+                          }
                           className="w-full bg-ivory-50 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900"
                         >
                           <option value="CONFIRMED">Confirmed</option>
-                          <option value="RESCHEDULED">Rescheduled</option>
-                          <option value="COMPLETED">Tour Completed</option>
                           <option value="CANCELLED">Cancelled</option>
                         </select>
                       </div>
 
                       <div>
                         <label className="text-[11px] font-semibold text-charcoal-700 block mb-1">
-                          Confirmed Time Slot & Gate
+                          Confirmed Date *
                         </label>
                         <input
-                          type="text"
-                          placeholder="e.g. Mon, 28 Dec at 10:30 AM (Gate 2 Reception)"
-                          value={confirmedSlot}
-                          onChange={(e) => setConfirmedSlot(e.target.value)}
+                          type="date"
+                          required
+                          value={preferredDate}
+                          onChange={(e) => setPreferredDate(e.target.value)}
                           className="w-full bg-ivory-50 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900"
                         />
                       </div>
@@ -449,15 +473,25 @@ export function SchoolAppointmentsPanel({
 
                     <div>
                       <label className="text-[11px] font-semibold text-charcoal-700 block mb-1">
-                        Instructions for Parent
+                        Visit Slot *
                       </label>
-                      <textarea
-                        rows={2}
-                        placeholder="Share parking instructions, visitor pass requirements, or staff contact..."
-                        value={schoolNote}
-                        onChange={(e) => setSchoolNote(e.target.value)}
-                        className="w-full bg-ivory-50 border border-ivory-300 rounded-xl p-2.5 text-xs text-charcoal-900"
-                      />
+                      <select
+                        required
+                        value={preferredSlot}
+                        onChange={(e) =>
+                          setPreferredSlot(
+                            e.target.value as
+                              | "MORNING_0930"
+                              | "MIDDAY_1130"
+                              | "AFTERNOON_1400"
+                          )
+                        }
+                        className="w-full bg-ivory-50 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900"
+                      >
+                        <option value="MORNING_0930">Morning (9:30 AM)</option>
+                        <option value="MIDDAY_1130">Midday (11:30 AM)</option>
+                        <option value="AFTERNOON_1400">Afternoon (2:00 PM)</option>
+                      </select>
                     </div>
 
                     <div className="flex justify-end gap-2">

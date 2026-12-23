@@ -303,7 +303,6 @@ export function SchoolProfileView({
           {/* Parent Reviews & Spam-Protected Feedback */}
           <SchoolReviewsSection
             schoolId={school.id}
-            schoolSlug={school.slug}
             schoolName={school.name}
             reviews={reviews}
             summary={reviewSummary}

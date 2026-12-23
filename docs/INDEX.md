@@ -12,7 +12,7 @@ Welcome to the definitive documentation library for **SchoolDekho**, the premium
 | [REQUIREMENTS.md](file:///d:/schooldekho/School%20app/docs/REQUIREMENTS.md) | Functional & non-functional requirements, acceptance criteria, and explicit exclusions. |
 | [ROADMAP.md](file:///d:/schooldekho/School%20app/docs/ROADMAP.md) | Delivered Phase 1 milestones, planned Phase 2 appointment calendar engine, and long-term expansion. |
 | [ARCHITECTURE.md](file:///d:/schooldekho/School%20app/docs/ARCHITECTURE.md) | Modular monolith design, layer decoupling, request-response lifecycles, and scalability. |
-| [ARCHITECTURE_DECISIONS.md](file:///d:/schooldekho/School%20app/docs/ARCHITECTURE_DECISIONS.md) | Architecture Decision Records (ADRs) covering Next.js App Router, SQLite local, Zod, and Framer Motion. |
+| [ARCHITECTURE_DECISIONS.md](file:///d:/schooldekho/School%20app/docs/ARCHITECTURE_DECISIONS.md) | Architecture Decision Records (ADRs) covering Next.js, shared Firestore portals, local Prisma workflows, and validation. |
 | [TECH_STACK.md](file:///d:/schooldekho/School%20app/docs/TECH_STACK.md) | Framework versions, runtime dependencies, styling tokens, and toolchain configurations. |
 | [PROJECT_STRUCTURE.md](file:///d:/schooldekho/School%20app/docs/PROJECT_STRUCTURE.md) | Directory taxonomy, layer boundaries, and file naming conventions. |
 
@@ -22,12 +22,12 @@ Welcome to the definitive documentation library for **SchoolDekho**, the premium
 
 | Document | Description |
 | :--- | :--- |
-| [DATABASE_DESIGN.md](file:///d:/schooldekho/School%20app/docs/DATABASE_DESIGN.md) | SQLite local configuration, Prisma ORM schema design, transactions, and PostgreSQL migration plan. |
-| [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md) | Named Firestore database, Android-compatible school mapping, rules, Storage paths, and current migration boundary. |
+| [DATABASE_DESIGN.md](file:///d:/schooldekho/School%20app/docs/DATABASE_DESIGN.md) | Shared Firestore portal persistence and the retained legacy SQLite/Prisma boundary. |
+| [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md) | Named Firestore database, Android-compatible schemas, portal data access, rules, and Storage paths. |
 | [DATA_MODEL.md](file:///d:/schooldekho/School%20app/docs/DATA_MODEL.md) | Entity relationship diagrams (Mermaid), field-level definitions, indexes, and constraints. |
-| [API_AND_SERVER_ACTIONS.md](file:///d:/schooldekho/School%20app/docs/API_AND_SERVER_ACTIONS.md) | Server Actions, typed repositories, signature contracts, and revalidation logic. |
+| [API_AND_SERVER_ACTIONS.md](file:///d:/schooldekho/School%20app/docs/API_AND_SERVER_ACTIONS.md) | Firebase portal repositories, authorization boundaries, and legacy Server Actions. |
 | [VALIDATION_RULES.md](file:///d:/schooldekho/School%20app/docs/VALIDATION_RULES.md) | Zod validation rules for discovery parameters, multi-step onboarding, and administrative decisions. |
-| [FILE_STORAGE.md](file:///d:/schooldekho/School%20app/docs/FILE_STORAGE.md) | Private statutory document vault, MIME/size validation, and production S3 adapter blueprint. |
+| [FILE_STORAGE.md](file:///d:/schooldekho/School%20app/docs/FILE_STORAGE.md) | Firebase Storage paths, private document rules, and administrator viewer limitations. |
 
 ---
 
@@ -81,5 +81,5 @@ Welcome to the definitive documentation library for **SchoolDekho**, the premium
 | [LOCAL_DEVELOPMENT.md](file:///d:/schooldekho/School%20app/docs/LOCAL_DEVELOPMENT.md) | Local prerequisites, environment setup, database generation, seeding, and execution commands. |
 | [TESTING_STRATEGY.md](file:///d:/schooldekho/School%20app/docs/TESTING_STRATEGY.md) | Strict TypeScript verification, Prisma validation, build verification, and end-to-end user journeys. |
 | [DEPLOYMENT.md](file:///d:/schooldekho/School%20app/docs/DEPLOYMENT.md) | Production deployment architecture, Vercel/Node hosting, containerization, and PostgreSQL setup. |
-| [KNOWN_LIMITATIONS.md](file:///d:/schooldekho/School%20app/docs/KNOWN_LIMITATIONS.md) | Explicitly cataloged constraints (SQLite concurrency, simulated vault, mock appointment engine). |
+| [KNOWN_LIMITATIONS.md](file:///d:/schooldekho/School%20app/docs/KNOWN_LIMITATIONS.md) | Firebase configuration, legacy SQLite, document-viewer, and shared-schema constraints. |
 | [FUTURE_IMPROVEMENTS.md](file:///d:/schooldekho/School%20app/docs/FUTURE_IMPROVEMENTS.md) | Post-MVP enhancements: Real calendar sync, parent review verification, and virtual 3D tour integrations. |

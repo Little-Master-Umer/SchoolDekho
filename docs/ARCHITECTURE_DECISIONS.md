@@ -21,7 +21,7 @@ This document records the key architectural decisions taken during the design an
 
 ## ADR-002: Prisma ORM with Local SQLite for Initial Phase
 
-- **Status**: Accepted
+- **Status**: Accepted for local/legacy workflows; superseded for portal persistence by ADR-006
 - **Context**: The application requires a relational data model with foreign key integrity, transactions, and repeatable seeding without requiring engineers to run Docker or cloud database servers locally.
 - **Alternatives Considered**:
   1. Flat JSON files (e.g. `data/schools.json`).
@@ -41,7 +41,7 @@ This document records the key architectural decisions taken during the design an
 - **Alternatives Considered**:
   1. Direct `prisma.school.findMany()` invocations directly inside Page components.
   2. Heavy object-oriented Domain-Driven Design (DDD) service classes.
-- **Rationale**: Functional repositories in `lib/repositories/` (`schoolRepository.ts`, `applicationRepository.ts`, `adminRepository.ts`) provide clear, testable interfaces. Public methods automatically enforce `{ status: 'APPROVED' }` at the query level.
+- **Rationale**: Functional repositories provide clear, testable interfaces. Firebase-backed pages use `lib/firebase/*`; public methods enforce approved/published status and Firestore rules enforce access. Legacy Prisma repositories remain in `lib/repositories/*`.
 - **Consequences**:
   - Positive: Zero risk of unapproved draft/rejected schools leaking into public search results. UI components remain purely presentational.
   - Negative: Requires maintaining repository functions alongside Prisma schema updates.
@@ -61,14 +61,26 @@ This document records the key architectural decisions taken during the design an
 
 ---
 
-## ADR-005: Interactive Demo Role Switcher for Development Review
+## ADR-005: Firebase Authentication and Development Persona UI
 
-- **Status**: Accepted
-- **Context**: Reviewers must evaluate three distinct personas (Parent, School Representative, Platform Admin) without tedious logout/login rituals or session management issues in development.
+- **Status**: Firebase authentication accepted; demo persona behavior is not a production authorization mechanism
+- **Context**: The application needs parent, representative, and administrator roles while retaining a convenient local review experience.
 - **Alternatives Considered**:
   1. Complex multi-tenant login system with JWT cookies in Phase 1.
   2. Separate subdomains or environment variables.
-- **Rationale**: A sticky `DemoRoleBar` client component coupled with `DemoRoleContext` provides instant, one-click persona switching.
+- **Rationale**: Google sign-in resolves the Firebase UID, then role lookup checks `/admins/{uid}` and the UID-owned school records. The context provides role state to portal UX; Firestore rules are the actual authorization boundary.
 - **Consequences**:
-  - Positive: High testability; reviewers can immediately submit a school application as a representative and approve it as an admin.
-  - Negative: Clearly documented as development-only; production will replace this with NextAuth/JWT authentication.
+  - Positive: Web and Android users share Firebase identity and Firestore access rules.
+  - Negative: Firebase Web App configuration and production authorized domains must be set for sign-in.
+
+---
+
+## ADR-006: Shared Firebase Firestore for Web Portals
+
+- **Status**: Accepted
+- **Context**: The Android app already owns the Firebase project and named Firestore database. The web portal's Prisma schema uses a local SQLite file that is not present in Vercel serverless deployments, causing portal Server Component failures.
+- **Decision**: Use the shared Firebase project for public approved-school data and authenticated parent, representative, and administrator portal operations. Keep Android field names, enum values, path ownership, and strict Firestore rules; do not use a server-side service account for these client operations.
+- **Consequences**:
+  - Positive: Android and web clients share school, booking, and review records; Firebase Rules authorize access without a Vercel-local database.
+  - Negative: Portal data loads after Firebase authentication on the client, and schema/rules changes must remain coordinated with Android.
+  - Known boundary: Public helpful-vote and community-flag writes are not enabled unless the shared Firestore contract and rules explicitly support them.

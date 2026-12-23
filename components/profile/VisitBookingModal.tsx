@@ -13,7 +13,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useDemoAuth } from "@/components/layout/DemoRoleContext";
-import { bookCampusAppointmentAction } from "@/app/actions/communityActions";
+import {
+  createFirebaseTourBooking,
+  formatTourSlot,
+} from "@/lib/firebase/bookingPortalRepository";
 
 interface VisitBookingModalProps {
   schoolId: string;
@@ -31,13 +34,14 @@ export function VisitBookingModal({
   onClose,
 }: VisitBookingModalProps) {
   const { currentUser } = useDemoAuth();
-  const [preferredDay, setPreferredDay] = useState("Weekday Morning (10:00 AM - 12:00 PM)");
+  const [preferredSlot, setPreferredSlot] = useState<
+    "MORNING_0930" | "MIDDAY_1130" | "AFTERNOON_1400"
+  >("MORNING_0930");
   const [preferredDate, setPreferredDate] = useState("2027-01-06");
   const [targetGrade, setTargetGrade] = useState("Prep / Middle School (Grade 6 - 8)");
   const [parentName, setParentName] = useState(currentUser.name);
   const [parentPhone, setParentPhone] = useState(currentUser.phone || "+92 300 845 1290");
   const [parentEmail, setParentEmail] = useState(currentUser.email);
-  const [childName, setChildName] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,27 +54,26 @@ export function VisitBookingModal({
     setIsSubmitting(true);
     setError(null);
 
-    const res = await bookCampusAppointmentAction(
-      {
+    try {
+      const result = await createFirebaseTourBooking({
         schoolId,
         parentName,
         parentEmail,
         parentPhone,
-        childName,
-        targetGrade,
-        preferredWindow: preferredDay,
+        studentGrade: targetGrade,
         preferredDate,
+        preferredSlot,
         notes,
-      },
-      currentUser.role === "PARENT" ? currentUser.id : "user-parent-demo"
-    );
-
-    setIsSubmitting(false);
-
-    if (res.success && res.referenceCode) {
-      setReferenceCode(res.referenceCode);
-    } else {
-      setError(res.error || "Could not schedule campus tour.");
+      });
+      setReferenceCode(result.referenceCode);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Could not schedule campus tour."
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -122,7 +125,7 @@ export function VisitBookingModal({
                 </div>
                 <p className="text-xs text-charcoal-600 max-w-sm mx-auto leading-relaxed">
                   Thank you, <strong className="text-charcoal-900">{parentName}</strong>. Your visit request for{" "}
-                  <strong className="text-charcoal-900">{preferredDate}</strong> ({preferredDay}) has been logged directly on the{" "}
+                  <strong className="text-charcoal-900">{preferredDate}</strong> ({formatTourSlot(preferredSlot)}) has been logged directly on the{" "}
                   <strong className="text-charcoal-900">{schoolName}</strong> Admissions Panel.
                 </p>
 
@@ -184,19 +187,25 @@ export function VisitBookingModal({
                       Preferred Window *
                     </label>
                     <select
-                      value={preferredDay}
-                      onChange={(e) => setPreferredDay(e.target.value)}
+                      value={preferredSlot}
+                      onChange={(e) =>
+                        setPreferredSlot(
+                          e.target.value as
+                            | "MORNING_0930"
+                            | "MIDDAY_1130"
+                            | "AFTERNOON_1400"
+                        )
+                      }
                       className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2 text-xs font-medium text-charcoal-900 focus:outline-none focus:border-forest-700 cursor-pointer"
                     >
-                      <option value="Weekday Morning (10:00 AM - 12:00 PM)">Weekday Morning (10 AM - 12 PM)</option>
-                      <option value="Weekday Afternoon (02:00 PM - 04:00 PM)">Weekday Afternoon (2 PM - 4 PM)</option>
-                      <option value="Saturday Open House (11:00 AM)">Saturday Open House (11 AM)</option>
-                      <option value="Virtual Leadership Consultation">Virtual Leadership Consultation</option>
+                      <option value="MORNING_0930">Morning (9:30 AM)</option>
+                      <option value="MIDDAY_1130">Midday (11:30 AM)</option>
+                      <option value="AFTERNOON_1400">Afternoon (2:00 PM)</option>
                     </select>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                   <div>
                     <label className="text-[11px] font-semibold text-charcoal-700 block mb-1">
                       Target Grade *
@@ -211,19 +220,6 @@ export function VisitBookingModal({
                       <option value="Cambridge O-Levels / Matric (Grade 9 - 11)">O-Levels / Matric (Grades 9–11)</option>
                       <option value="Cambridge A-Levels / FSc / IBDP">A-Levels / FSc / IBDP</option>
                     </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-semibold text-charcoal-700 block mb-1">
-                      Student Name (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Zain Qureshi"
-                      value={childName}
-                      onChange={(e) => setChildName(e.target.value)}
-                      className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900 focus:outline-none focus:border-forest-700"
-                    />
                   </div>
                 </div>
 
@@ -247,6 +243,8 @@ export function VisitBookingModal({
                     <input
                       type="tel"
                       required
+                      minLength={7}
+                      maxLength={25}
                       placeholder="+92 300 1234567"
                       value={parentPhone}
                       onChange={(e) => setParentPhone(e.target.value)}
@@ -274,6 +272,7 @@ export function VisitBookingModal({
                   </label>
                   <textarea
                     rows={2}
+                    maxLength={400}
                     placeholder="e.g. Science labs, boarding houses, or meeting the PYP coordinator..."
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}

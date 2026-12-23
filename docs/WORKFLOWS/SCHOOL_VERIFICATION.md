@@ -24,11 +24,11 @@ flowchart TD
     SelectOutcome -->|Disqualified / Fraud| RejectAction["Select 'REJECT' (Mandatory Specific Reason)"]
     
     ApproveAction & CorrectionAction & RejectAction --> ConfirmGate{"Confirmation Dialog"}
-    ConfirmGate -->|Confirmed| Execute["executeApplicationReviewDecision in Prisma $transaction"]
+    ConfirmGate -->|Confirmed| Execute["Authenticated Firestore batch in applicationPortalRepository"]
     
-    Execute --> UpdateSchool["Update School.status"]
-    Execute --> RecordReview["Create VerificationReview Entry"]
-    Execute --> LogHistory["Create ApplicationStatusHistory Entry"]
+    Execute --> UpdateSchool["Update the applicant's school record"]
+    Execute --> RecordReview["Write the review decision"]
+    Execute --> LogHistory["Append status history"]
     
     UpdateSchool --> Revalidate["Trigger Next.js Path Revalidations"]
 ```

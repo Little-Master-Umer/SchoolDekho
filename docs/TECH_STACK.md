@@ -14,9 +14,10 @@ This document outlines the core runtime and development dependencies utilized in
 | **Styling** | Tailwind CSS | `3.4.4` | Utility-first styling with custom editorial tokens (`forest`, `ivory`, `charcoal`, `brass`). |
 | **Iconography** | Lucide React | `0.400.0` | Accessible SVG icons for navigation, facilities, and trust badges. |
 | **Animations** | Framer Motion | `11.3.0` | Fluid staggered entrances, hover zooms, status transitions, and modal animations. |
-| **ORM** | Prisma ORM | `5.22.0` | Declarative relational schema, typed query generation, migrations, seeding. |
-| **Database** | SQLite | Built-in | Local development relational database (`prisma/dev.db`). Prepared for PostgreSQL. |
-| **Client Identity & Data** | Firebase JS SDK | `13.5.1` | Google Authentication, named Firestore database, and Firebase Storage integration. |
+| **ORM** | Prisma ORM | `5.22.0` | Legacy/local relational schema, typed query generation, migrations, and seeding. |
+| **Portal Database** | Cloud Firestore | Named database | Shared Android/Web public school, booking, inquiry, application, and review data; access is enforced by Firestore Rules. |
+| **Local Database** | SQLite | Built-in | Legacy/local development database (`prisma/dev.db`); not the portal persistence layer on Vercel. |
+| **Client Identity & Storage** | Firebase JS SDK | `13.5.1` | Google Authentication, named Firestore database, and Firebase Storage integration. |
 | **Form Management**| React Hook Form | `7.52.0` | High-performance uncontrolled form state management. |
 | **Validation** | Zod | `3.23.8` | Schema validation for search queries, onboarding forms, and admin review decisions. |
 | **Execution** | tsx | `4.16.0` | TypeScript execution tool for Prisma database seed script. |

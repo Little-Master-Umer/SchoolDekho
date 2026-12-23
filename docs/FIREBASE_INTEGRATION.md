@@ -24,12 +24,14 @@ The Android per-user school record remains the representative-owned source:
 - `/users/{userId}/shortlist/{schoolId}` — private parent shortlist.
 - `/users/{userId}/tourBookings/{bookingId}` — private parent booking; owning school and admins get role-checked access.
 - `/users/{userId}/statusHistory/{historyId}` — append-only lifecycle events.
-- `/users/{userId}/reviews/{reviewId}` — private review record.
+- `/users/{userId}/reviews/{reviewId}` — private review record and moderation state.
 - `/admins/{uid}` — administrator allow-list document; clients cannot write it.
 
 To keep public discovery possible without exposing private application fields, approved applications are mirrored to `/schools/{schoolId}`. Only approved public fields are copied; document metadata, `userId`, `actionReason`, and `internalNotes` are excluded. Public reviews are mirrored to `/schools/{schoolId}/reviews/{reviewId}`. Admissions inquiries live at `/schools/{schoolId}/inquiries/{inquiryId}` and are readable only by the submitting parent, that school's representative, and admins. These additional paths are the agreed extension to the Android-only per-user rules.
 
-The Admin Applications page includes an administrator-only action to mirror all currently approved per-user school records into `/schools`. It projects only the public schema, excluding document metadata and private notes. This is a one-time sync action: the legacy Prisma admin decision workflow does not yet keep public mirrors synchronized automatically when a school is approved, suspended, or otherwise unpublished.
+Approving an application immediately writes the validated public school mirror; suspending or otherwise unpublishing an approved record removes it. The administrator-only Firebase publish page remains available to reconcile already-approved private records.
+
+The parent, representative, and administrator portals use the Firebase client SDK after sign-in so Firestore Security Rules enforce each operation. Tour bookings use only the Android contract's status values (`REQUESTED`, `CONFIRMED`, `CANCELLED`) and slots (`MORNING_0930`, `MIDDAY_1130`, `AFTERNOON_1400`). Reviews use the strict shared review record, with private owner records mirrored to public school review collections only while `PUBLISHED`.
 
 ## Web-to-Firestore School Mapping
 
@@ -61,4 +63,6 @@ The map and photo fields are collected/uploaded before submission. The school re
 
 ## Current Cutover Boundary
 
-Firebase currently backs Google sign-in, user shortlists, public approved-school reads, school application submission/status history, and image/document uploads. The admin dossier/decision queue, reviews, tour bookings, and inquiry desks still include legacy Prisma-backed code paths and need migration before the whole site can be considered Firebase-backed. Local Firebase sign-in also requires the Web App ID and API key in `.env.local`.
+Firebase backs Google sign-in, role lookup, public approved-school and review reads, school application submission/status history, shortlists, parent visit history, representative appointments and inquiries, review moderation, and image/document uploads. The migrated portal screens no longer depend on a deployment-local Prisma SQLite file. Prisma remains in the repository for local/legacy development workflows and is not the persistence layer for these Firebase portals. Configure the Firebase Web App ID and API key in `.env.local` for local use, and configure the same public Firebase environment variables in Vercel.
+
+The shared review contract does not include a public community-flag collection or a secure public helpful-vote write path. Those controls are therefore not exposed in the public review UI; spam signals and administrator moderation use the allowed review status fields instead.

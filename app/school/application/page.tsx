@@ -1,9 +1,15 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { getApplicationsForRepresentative } from "@/lib/repositories/applicationRepository";
-import { DEMO_USERS } from "@/lib/auth/demo-auth";
 import { StatusTimeline } from "@/components/application/StatusTimeline";
 import { CorrectionBanner } from "@/components/application/CorrectionBanner";
+import { PortalAccessGate } from "@/components/portals/PortalAccessGate";
+import { useDemoAuth } from "@/components/layout/DemoRoleContext";
+import {
+  getRepresentativeApplications,
+  type ApplicationPortalSchool,
+} from "@/lib/firebase/applicationPortalRepository";
 import {
   FileText,
   Building2,
@@ -23,21 +29,87 @@ interface SchoolApplicationPortalPageProps {
   };
 }
 
-export default async function SchoolApplicationPortalPage({
+export default function SchoolApplicationPortalPage({
   searchParams,
 }: SchoolApplicationPortalPageProps) {
-  const demoRep = DEMO_USERS.SCHOOL_REPRESENTATIVE;
-  const schools = await getApplicationsForRepresentative(demoRep.id);
+  const { authUser, currentUser, isLoading: authLoading } = useDemoAuth();
+  const [schools, setSchools] = useState<ApplicationPortalSchool[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!schools || schools.length === 0) {
+  useEffect(() => {
+    if (
+      authLoading ||
+      !authUser ||
+      currentUser.role !== "SCHOOL_REPRESENTATIVE"
+    ) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+    getRepresentativeApplications()
+      .then((records) => {
+        if (active) setSchools(records);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Your Firebase school applications could not be loaded."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, authUser?.uid, currentUser.role]);
+
+  if (
+    authLoading ||
+    !authUser ||
+    currentUser.role !== "SCHOOL_REPRESENTATIVE"
+  ) {
     return (
+      <PortalAccessGate requiredRole="SCHOOL_REPRESENTATIVE">
+        {null}
+      </PortalAccessGate>
+    );
+  }
+
+  if (loading) {
+    return (
+      <p className="py-20 text-center text-sm text-charcoal-600">
+        Loading your Firebase school applications…
+      </p>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center text-sm text-red-900">
+        {error}
+      </div>
+    );
+  }
+
+  if (schools.length === 0) {
+    return (
+      <PortalAccessGate requiredRole="SCHOOL_REPRESENTATIVE">
       <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-6">
         <Building2 className="w-16 h-16 text-forest-800/40 mx-auto" />
         <h2 className="font-serif text-3xl font-bold text-charcoal-950">
           No Application on File
         </h2>
         <p className="text-sm text-charcoal-600 max-w-md mx-auto">
-          You are signed in as <strong className="text-charcoal-900">{demoRep.name}</strong> ({demoRep.designation}). You have not yet submitted an institutional application.
+          You are signed in as <strong className="text-charcoal-900">{currentUser.name}</strong>. You have not yet submitted an institutional application.
         </p>
         <Link
           href="/school/register"
@@ -47,12 +119,12 @@ export default async function SchoolApplicationPortalPage({
           <span>Start School Registration</span>
         </Link>
       </div>
+      </PortalAccessGate>
     );
   }
 
   const school =
     schools.find((s) => s.id === searchParams.schoolId) || schools[0];
-  const latestReview = school.reviews?.[0];
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
@@ -60,7 +132,7 @@ export default async function SchoolApplicationPortalPage({
       <div className="rounded-2xl bg-forest-50 border border-forest-200 px-4 py-3 flex items-start gap-2.5 text-xs text-forest-900">
         <Info className="w-4 h-4 text-forest-700 flex-shrink-0 mt-0.5" />
         <p className="text-[11px] leading-relaxed">
-          <strong>Development Demo Representative Portal:</strong> Viewing applications linked to demo representative <strong>{demoRep.name}</strong>. In production, access is restricted via authenticated session tokens.
+          <strong>Firebase school representative portal:</strong> Viewing applications owned by the signed-in Firebase account.
         </p>
       </div>
 
@@ -98,7 +170,7 @@ export default async function SchoolApplicationPortalPage({
             <Building2 className="w-4 h-4 text-forest-700" />
             <span>School Representative Portal</span>
             <span>•</span>
-            <span>Signed in as {demoRep.name}</span>
+            <span>Signed in as {currentUser.name}</span>
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-charcoal-950">
             {school.name}
@@ -142,11 +214,11 @@ export default async function SchoolApplicationPortalPage({
       {school.status === "ACTION_REQUIRED" && (
         <CorrectionBanner
           schoolId={school.id}
-          userId={demoRep.id}
+          userId={currentUser.id}
           initialTagline={school.tagline}
           initialMinFee={school.minAnnualFee}
           initialMaxFee={school.maxAnnualFee}
-          reviewReason={latestReview?.reason}
+          reviewReason={school.actionReason}
         />
       )}
 

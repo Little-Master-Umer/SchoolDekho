@@ -30,34 +30,42 @@ This roadmap communicates the delivered capabilities and future milestones for t
 ## Phase 1.5: Community Trust, Parent Hub & School Admissions Desk (COMPLETED)
 
 - [x] **Parent Reviews & Automated Spam Guard**:
-  - Verified parent/alumni review submissions on `/schools/[slug]` with star distribution, helpful votes, and official school replies.
+  - Parent/alumni review submissions on `/schools/[slug]` with category ratings, star distribution, and official school replies.
   - Automated heuristic spam & abuse detector (`lib/services/spamGuard.ts`) blocking external URLs, WhatsApp/phone solicitations, commercial keywords, and duplicate content.
-  - Community flag reporting (`ReviewFlag`) with automatic quarantine after repeated reports.
+  - Reviews follow the shared Firestore moderation status and schema; public community flags and helpful voting remain unavailable under current rules.
 - [x] **Admin Review & Spam Moderation Portal (`/admin/reviews`)**:
-  - Dedicated queue with spam risk score meters, signal breakdowns, community flag reports, and moderation actions (`APPROVED`, `FLAGGED`, `SPAM`, `REJECTED`).
+  - Dedicated queue with spam risk score meters, automated signal breakdowns, and publication/removal controls.
 - [x] **Persisted Campus Tour Appointments & Parent Inquiries**:
-  - Live `CampusAppointment` and `SchoolInquiry` booking/question workflows from `/schools/[slug]`.
+  - Firestore tour booking and `SchoolInquiry` question workflows from `/schools/[slug]`.
   - Parent Hub (`/my-visits`) for tracking tour confirmations, cancellation, inquiries, and shortlist.
-  - School Representative Admissions Panel (`/school/appointments`) for confirming/rescheduling campus visits, answering inquiries, and replying to parent reviews.
+  - School Representative Admissions Panel (`/school/appointments`) for confirming/cancelling campus visits, answering inquiries, and replying to parent reviews.
 - [x] **Side-by-Side School Comparison (`/compare`)**:
   - Interactive up-to-3 campus comparison matrix across PKR tuition, ratios, facilities, and parent ratings.
 
 ---
 
-## Phase 2: Calendar Sync & Production Security (Q1 2027)
+## Phase 1.6: Shared Firestore Portals & Deployment Stability (COMPLETED)
+
+- [x] Moved parent visits, representative appointments/inquiries, administrator application decisions, and review moderation from server-side SQLite reads to authenticated Firebase client repositories.
+- [x] Kept the Android-compatible named Firestore database, strict fields/enums, role-based rules, and public school/review mirrors.
+- [x] Replaced portal Server Component database failures with explicit authenticated loading and Firestore error states.
+
+---
+
+## Phase 2: Calendar Sync & Production Hardening (Q1 2027)
 
 - [ ] **Live Appointment Calendar Engine**:
   - Real-time time slot inventory management for school admissions offices.
   - Automated confirmation emails and SMS reminders with calendar invites (iCal, Google Calendar).
   - Slot capacity management (individual tours vs weekend open house cohorts).
-- [ ] **Production Authentication & Role-Based Access Control**:
-  - Integration of NextAuth / Auth.js with JWT sessions and email magic links.
-  - Multi-factor authentication (MFA) for platform verification officers.
-- [ ] **Cloud Document Storage**:
-  - S3 / Cloudflare R2 bucket integration with pre-signed URLs for secure document viewing.
+- [ ] **Firebase Authentication & Role Hardening**:
+  - Configure and verify production authorized domains, administrator provisioning, and API-key referrer restrictions.
+  - Evaluate multi-factor authentication (MFA) for platform verification officers.
+- [ ] **Document Storage Hardening**:
+  - Add malware scanning and a secure administrator document viewer for Firebase Storage.
   - Automated PDF virus scanning and watermark stamping for sensitive certificates.
-- [ ] **PostgreSQL Migration**:
-  - Transition from local SQLite (`prisma/dev.db`) to hosted PostgreSQL (Neon / Supabase / AWS RDS).
+- [ ] **Legacy Persistence Cleanup**:
+  - Remove or migrate remaining Prisma-backed actions and local SQLite workflows that are no longer part of the Firebase portal path.
 
 ---
 

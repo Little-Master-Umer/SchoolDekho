@@ -18,14 +18,14 @@ flowchart TD
     Submit -->|Client Validation Fails| FixErrors["Display Inline Validation Feedback"]
     FixErrors --> Step1
     
-    Submit -->|Valid| ServerAction["Execute submitNewApplicationAction"]
-    ServerAction --> ZodValidation{"Server Zod Validation"}
+    Submit -->|Valid| FirebaseRepository["Submit through authenticated Firebase application repository"]
+    FirebaseRepository --> ZodValidation{"Validate Android-shared Firestore contract"}
     
     ZodValidation -->|Invalid| ActionError["Return Error Message"]
     ActionError --> Step5
     
-    ZodValidation -->|Valid| Transaction["Prisma $transaction: Create School, Campus, Docs, History"]
-    Transaction --> SetStatus["Set status = 'SUBMITTED'"]
+    ZodValidation -->|Valid| Transaction["Write school record and initial status history"]
+    Transaction --> SetStatus["Set status = 'SUBMITTED' in the named Firestore database"]
     SetStatus --> SuccessScreen["Display Confirmation & Redirect to Portal"]
     SuccessScreen --> RepPortal(["Representative Portal (/school/application)"])
 ```
@@ -35,7 +35,7 @@ flowchart TD
 ## 2. Detailed Step Walkthrough
 
 1. **Identity & Board Affiliation**: Representative provides registered school name, motto, comprehensive narrative description, educational board, format, gender policy, and founding year.
-2. **Campus Logistics & Contacts**: Physical address, 6-digit postal code, phone, official email, acreage, and photographic cover.
+2. **Campus Logistics & Contacts**: Physical address, five-digit postal code, phone, official email, and photographic cover.
 3. **Offerings & Fees**: Declares minimum and maximum annual tuition, selects grades offered and signature facilities.
 4. **Statutory Compliance Vault**: Uploads board affiliation grant, state education NOC, and fire clearance.
-5. **Review & Formal Submission**: Summary review before dispatching to the verification committee.
+5. **Review & Formal Submission**: Summary review and Firestore-contract validation before dispatching to the verification committee.

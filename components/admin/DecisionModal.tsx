@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { submitAdminDecisionAction } from "@/app/actions/applicationActions";
+import { executeFirebaseApplicationDecision } from "@/lib/firebase/applicationPortalRepository";
 import {
   ShieldCheck,
   AlertTriangle,
@@ -21,6 +20,7 @@ interface DecisionModalProps {
   currentStatus: string;
   isOpen: boolean;
   onClose: () => void;
+  onUpdated: () => void;
 }
 
 export function DecisionModal({
@@ -29,8 +29,8 @@ export function DecisionModal({
   currentStatus,
   isOpen,
   onClose,
+  onUpdated,
 }: DecisionModalProps) {
-  const router = useRouter();
   const { currentUser } = useDemoAuth();
 
   const [decision, setDecision] = useState<
@@ -73,25 +73,25 @@ export function DecisionModal({
     setIsSubmitting(true);
     setError(null);
 
-    const res = await submitAdminDecisionAction(
-      {
+    try {
+      await executeFirebaseApplicationDecision({
         schoolId,
         decision,
         reason: reason.trim() || undefined,
         internalNotes: internalNotes.trim() || undefined,
-      },
-      "user-admin-demo"
-    );
-
-    setIsSubmitting(false);
-
-    if (res.success) {
+      });
       setShowConfirm(false);
       onClose();
-      router.refresh();
-    } else {
-      setError(res.error || "Failed to record review decision.");
+      onUpdated();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Failed to record review decision."
+      );
       setShowConfirm(false);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

@@ -16,17 +16,22 @@ import {
   Clock,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
-import { moderateReviewAction } from "@/app/actions/communityActions";
-import { useDemoAuth } from "@/components/layout/DemoRoleContext";
+import {
+  moderateFirebaseSchoolReview,
+  type ModerationReview,
+} from "@/lib/firebase/reviewPortalRepository";
 
 interface ReviewModerationPanelProps {
-  reviews: any[];
+  reviews: ModerationReview[];
+  onUpdated: () => void;
 }
 
-export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
+export function ReviewModerationPanel({
+  reviews,
+  onUpdated,
+}: ReviewModerationPanelProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { currentUser } = useDemoAuth();
 
   const currentStatus = searchParams.get("status") || "ALL";
   const currentSearch = searchParams.get("search") || "";
@@ -57,49 +62,57 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
   };
 
   const handleDecision = async (
-    reviewId: string,
+    review: ModerationReview,
     action: "APPROVED" | "FLAGGED" | "SPAM" | "REJECTED"
   ) => {
-    setBusyId(reviewId);
+    setBusyId(review.id);
     setErrorMsg(null);
 
-    const res = await moderateReviewAction(
-      {
-        reviewId,
-        action,
-        moderationNotes: notesById[reviewId] || "",
-        resolveFlags: action !== "FLAGGED",
-      },
-      currentUser.role === "PLATFORM_ADMIN" ? currentUser.id : "user-admin-demo"
-    );
-
-    setBusyId(null);
-    if (!res.success) {
-      setErrorMsg(res.error || "Failed to execute moderation action.");
-      return;
+    try {
+      await moderateFirebaseSchoolReview({
+        userId: review.userId,
+        schoolId: review.schoolId,
+        reviewId: review.id,
+        moderationStatus:
+          action === "APPROVED"
+            ? "PUBLISHED"
+            : action === "FLAGGED"
+              ? "FLAGGED"
+              : "REMOVED",
+        moderatorNote: notesById[review.id] || "",
+      });
+      onUpdated();
+      router.refresh();
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error
+          ? error.message
+          : "Failed to execute moderation action."
+      );
+    } finally {
+      setBusyId(null);
     }
-
-    router.refresh();
   };
 
   const tabs = [
     { id: "ALL", label: "All Reviews" },
     { id: "FLAGGED", label: "Flagged" },
     { id: "SPAM", label: "Blocked Spam" },
-    { id: "PENDING", label: "Pending Approval" },
-    { id: "APPROVED", label: "Approved (Public)" },
-    { id: "REJECTED", label: "Rejected" },
+    { id: "APPROVED", label: "Published" },
+    { id: "REJECTED", label: "Removed" },
   ];
 
   const statusPill = (status: string) => {
     switch (status) {
       case "APPROVED":
+      case "PUBLISHED":
         return "bg-green-100 text-green-900 border-green-300";
       case "FLAGGED":
         return "bg-amber-100 text-amber-900 border-amber-300";
       case "SPAM":
         return "bg-red-100 text-red-900 border-red-300";
       case "REJECTED":
+      case "REMOVED":
         return "bg-gray-200 text-gray-800 border-gray-300";
       default:
         return "bg-forest-100 text-forest-900 border-forest-300";
@@ -171,12 +184,19 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-3 border-b border-ivory-200">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/schools/${rev.school.slug}`}
-                      className="text-xs font-bold text-forest-900 hover:underline"
-                    >
-                      {rev.school.name} ({rev.school.city})
-                    </Link>
+                    {rev.school.slug ? (
+                      <Link
+                        href={`/schools/${rev.school.slug}`}
+                        className="text-xs font-bold text-forest-900 hover:underline"
+                      >
+                        {rev.school.name}
+                        {rev.school.city ? ` (${rev.school.city})` : ""}
+                      </Link>
+                    ) : (
+                      <span className="text-xs font-bold text-forest-900">
+                        {rev.school.name}
+                      </span>
+                    )}
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusPill(
                         rev.status
@@ -263,12 +283,12 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
                 </div>
               )}
 
-              {/* Community Flags Breakdown */}
+              {/* Automated Review Signals */}
               {rev.flags && rev.flags.length > 0 && (
                 <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3.5 space-y-2 text-xs">
                   <div className="font-bold text-amber-950 text-[11px] flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
-                    <span>Flag Reports ({rev.flags.length})</span>
+                    <span>Automated Signals ({rev.flags.length})</span>
                   </div>
                   <div className="space-y-1.5">
                     {rev.flags.map((flag: any) => (
@@ -317,7 +337,7 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
                   <button
                     type="button"
                     disabled={busyId === rev.id}
-                    onClick={() => handleDecision(rev.id, "APPROVED")}
+                    onClick={() => handleDecision(rev, "APPROVED")}
                     className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-green-700 text-ivory-50 hover:bg-green-800 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -327,7 +347,7 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
                   <button
                     type="button"
                     disabled={busyId === rev.id}
-                    onClick={() => handleDecision(rev.id, "FLAGGED")}
+                    onClick={() => handleDecision(rev, "FLAGGED")}
                     className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-charcoal-950 hover:bg-amber-400 disabled:opacity-50"
                   >
                     <Flag className="w-3.5 h-3.5" />
@@ -337,7 +357,7 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
                   <button
                     type="button"
                     disabled={busyId === rev.id}
-                    onClick={() => handleDecision(rev.id, "SPAM")}
+                    onClick={() => handleDecision(rev, "SPAM")}
                     className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-red-700 text-ivory-50 hover:bg-red-800 disabled:opacity-50"
                   >
                     <Ban className="w-3.5 h-3.5" />
@@ -347,7 +367,7 @@ export function ReviewModerationPanel({ reviews }: ReviewModerationPanelProps) {
                   <button
                     type="button"
                     disabled={busyId === rev.id}
-                    onClick={() => handleDecision(rev.id, "REJECTED")}
+                    onClick={() => handleDecision(rev, "REJECTED")}
                     className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold border border-charcoal-300 bg-ivory-200 text-charcoal-900 hover:bg-ivory-300 disabled:opacity-50"
                   >
                     <XCircle className="w-3.5 h-3.5" />

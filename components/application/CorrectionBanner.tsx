@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Send, CheckCircle2, RotateCcw, Upload, FileText, AlertCircle } from "lucide-react";
-import { resubmitCorrectionsAction } from "@/app/actions/applicationActions";
+import { resubmitSchoolCorrections } from "@/lib/firebase/applicationRepository";
 import { uploadPrivateDocument } from "@/lib/firebase/storage";
 
 interface CorrectionBannerProps {
@@ -71,25 +71,22 @@ export function CorrectionBanner({
     setIsSubmitting(true);
     setError(null);
 
-    const res = await resubmitCorrectionsAction(
-      {
+    try {
+      await resubmitSchoolCorrections({
         schoolId,
         notes,
         tagline,
         minAnnualFee: Number(minAnnualFee),
         maxAnnualFee: Number(maxAnnualFee),
         newDocument: uploadedDoc || undefined,
-      },
-      userId
-    );
-    setIsSubmitting(false);
-
-    if (res.success) {
+      }, userId);
       setSuccess(true);
       setOpen(false);
       router.refresh();
-    } else {
-      setError(res.error || "Resubmission failed");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Resubmission failed.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

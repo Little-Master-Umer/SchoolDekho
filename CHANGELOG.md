@@ -5,6 +5,21 @@ All notable changes to the SchoolDekho marketplace platform will be documented i
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - Shared Firestore Portal Cutover
+
+### Added
+- Replaced Prisma/SQLite reads for administrator applications and review queues, representative applications/appointments, and parent visits with authenticated Firebase client repositories.
+- Added Firestore-backed tour booking, admissions inquiry, review submission, moderation, and school-reply operations constrained to the shared Android/Web schema.
+- Added authenticated role gates and surfaced Firebase access errors within portal pages instead of failing Server Component renders.
+
+### Changed
+- School approval and publication changes now update the public Firestore school mirror as part of the administrator decision.
+- Tour slot and status controls now use only the shared Firestore values.
+- Removed public review helpful-vote and community-flag controls because the shared rules do not authorize those operations.
+
+### Security
+- Allowed verified administrators to create a public review mirror only when it exactly matches the corresponding private review after the same batch write.
+
 ## [0.2.0] - Parent Reviews, Spam Moderation, School Appointments & User Hub - 2026-12-21
 
 ### Added

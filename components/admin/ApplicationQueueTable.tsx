@@ -16,9 +16,10 @@ import {
   Filter,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import type { ApplicationPortalSchool } from "@/lib/firebase/applicationPortalRepository";
 
 interface ApplicationQueueTableProps {
-  applications: any[];
+  applications: ApplicationPortalSchool[];
 }
 
 export function ApplicationQueueTable({ applications }: ApplicationQueueTableProps) {
@@ -121,7 +122,7 @@ export function ApplicationQueueTable({ applications }: ApplicationQueueTablePro
           </thead>
           <tbody className="divide-y divide-ivory-200">
             {applications.map((app) => {
-              const rep = app.memberships?.[0]?.user;
+              const rep = app.memberships[0]?.user;
               const docCount = app.documents?.length || 0;
 
               return (
@@ -192,7 +193,7 @@ export function ApplicationQueueTable({ applications }: ApplicationQueueTablePro
 
                   <td className="py-3.5 px-4 text-right">
                     <Link
-                      href={`/admin/applications/${app.id}`}
+                      href={`/admin/applications/${app.id}?ownerUid=${encodeURIComponent(app.ownerUid)}`}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-forest-900 text-ivory-50 hover:bg-forest-800 shadow-subtle transition-all"
                     >
                       <span>Audit Dossier</span>

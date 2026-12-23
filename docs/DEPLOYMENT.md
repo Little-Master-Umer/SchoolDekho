@@ -1,49 +1,51 @@
 # Deployment Guide — SchoolDekho
 
-This document outlines the deployment strategy for SchoolDekho, covering both development hosting and the production architecture.
+Production public discovery and authenticated parent, representative, and administrator portals use the shared Firebase project. They do not use a Vercel-local SQLite file.
 
----
-
-## 1. Hosting Architecture Overview
+## 1. Hosting Architecture
 
 ```mermaid
 flowchart LR
-    Users(["Prospective Parents & School Reps"]) --> CDN["Edge CDN / Vercel Edge Network"]
-    CDN --> NextServer["Next.js Node.js Runtime (App Router)"]
-    NextServer --> DB[("PostgreSQL Database (Neon / AWS RDS)")]
-    NextServer --> Vault[("Private S3 Document Storage (Encrypted)")]
+    Users(["Parents, school representatives, administrators"])
+    Users --> Vercel["Next.js on Vercel"]
+    Vercel --> Auth["Firebase Authentication"]
+    Vercel --> Rules["Firestore Security Rules"]
+    Rules --> DB[("Named Firestore database")]
+    Vercel --> StorageRules["Firebase Storage Rules"]
+    StorageRules --> Storage[("Firebase Storage")]
 ```
 
----
+## 2. Vercel Environment
 
-## 2. Production Deployment Steps (Vercel / Node Server)
+Configure the same Firebase Web App settings used for local development:
 
-### Step 1: Environment Variables
-Configure the following environment variables in your deployment dashboard:
 ```env
-NODE_ENV=production
-DATABASE_URL="postgresql://user:password@host:5432/schooldekho?sslmode=require"
-NEXT_PUBLIC_APP_URL="https://schooldekho.com"
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+NEXT_PUBLIC_FIREBASE_APP_ID=...
+NEXT_PUBLIC_FIREBASE_DATABASE_ID=ai-studio-android-schoolde-5c478eee-9ead-4c87-b9c6-cfc8fdc936ed
 ```
 
-### Step 2: Database Migration
-In your deployment pipeline:
-```bash
-# Push schema migrations to production PostgreSQL
-npx prisma migrate deploy
-```
+Register the Vercel production hostname in Firebase Authentication → Settings → Authorized domains. Restrict the Web API key by HTTP referrer in Google Cloud Console. The API key and Web App ID are public client configuration, not credentials.
 
-### Step 3: Build & Execution
+## 3. Build and Firebase Rules
+
 ```bash
 npm run build
 npm run start
 ```
 
----
+The rules in `firestore.rules` target the named database in `firebase.json`; Storage rules are in `storage.rules`. Deploy rules only after coordinating the schema with the Android app:
 
-## 3. SQLite Local Hosting Limitations
+```bash
+firebase deploy --only firestore,storage --project gen-lang-client-0950879487
+```
 
-> [!CAUTION]
-> The local SQLite database (`prisma/dev.db`) is strictly designed for local engineering and evaluation. SQLite cannot be deployed on ephemeral serverless platforms (such as Vercel or AWS Lambda) because the file system is read-only and ephemeral across instances.
->
-> For production deployment, you must switch the Prisma datasource provider to `postgresql` as documented in `docs/DATABASE_DESIGN.md`.
+Vercel portal access depends on the deployed rules and Firebase Auth configuration. No Firebase Admin service-account key is required for the client SDK portal operations.
+
+## 4. Local SQLite Boundary
+
+`prisma/dev.db` is a local/legacy development database and is not present or persistent on Vercel. Firebase-backed discovery and portal screens do not require it. Any remaining Prisma-backed action must be migrated before production exposure or moved to an explicitly provisioned shared database; configuring Vercel with a local SQLite URL will not work.

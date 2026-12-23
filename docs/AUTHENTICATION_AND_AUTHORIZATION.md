@@ -17,7 +17,7 @@ The client never writes `/admins/{uid}`. Administrator documents are provisioned
 1. `DemoAuthProvider` observes Firebase Auth state and uses `GoogleAuthProvider`.
 2. On sign-in and ID-token refresh, the browser posts the Firebase ID token to `/api/auth/session`. The route stores it in an `HttpOnly`, `SameSite=Strict` cookie for at most one hour.
 3. Sign-out clears the cookie and Firebase Auth state.
-4. Firestore and Storage enforce authorization through their deployed Security Rules. A Firebase API key is not an authorization credential.
+4. Portal components use the signed-in Firebase client for data access. Firestore and Storage enforce authorization through their deployed Security Rules; the client-side role gate is only a UX check. A Firebase API key is not an authorization credential.
 
 The cookie endpoint checks same-origin requests and token shape; Firestore/Storage remain responsible for verifying Firebase-issued tokens and applying rules.
 
@@ -32,6 +32,8 @@ The cookie endpoint checks same-origin requests and token shape; Firestore/Stora
 
 See [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md), `firestore.rules`, and `storage.rules` for the complete contract.
 
-## 4. Migration Boundary
+## 4. Firebase Portal Coverage
 
-Firebase sign-in, role lookup, shortlist, discovery reads, school submission, and uploads are wired to Firebase. Several older administration, visit, inquiry, and review pages/actions still use Prisma and demo-era repository logic; they must be migrated and protected before treating the entire site as production-ready. Do not rely on client-side role display as an authorization boundary.
+Firebase backs public school discovery and profile reviews, parent visits and inquiries, representative appointment/inquiry management, school applications and status history, and administrator application/review moderation. Firestore rules—not the role displayed in the browser—authorize each read and write. Firebase configuration values must be supplied in local and Vercel environments, and production hostnames must be added to Firebase Authentication's authorized domains.
+
+The repository retains Prisma and older server actions for local/legacy development. They are not the persistence layer used by the migrated portal pages. Do not expose those legacy actions as an alternative production authorization path.

@@ -11,7 +11,7 @@ The registration and correction forms validate files in the browser before uploa
 - Storage path: `private-documents/{uid}/{generatedFileName}`.
 - Firestore stores only `docType`, `fileName`, `fileSizeKb`, `status`, optional `flagNote`, and the private `storageKey`. It does not store a download URL.
 
-`storage.rules` restricts reads to the owning user or an administrator and validates upload size/type. Firebase download URLs must not be copied into public school records. The Prisma-backed admin dossier has not yet been migrated to retrieve these files through authenticated Firebase Storage reads.
+`storage.rules` restricts reads to the owning user or an administrator and validates upload size/type. Firebase download URLs must not be copied into public school records. The administrator dossier currently shows private document metadata/storage references but does not yet provide an authenticated document viewer/download action.
 
 ## 2. Campus Images
 

@@ -2,7 +2,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { getPublishedSchoolBySlug, getRelatedSchools } from "@/lib/repositories/schoolRepository";
-import { getApprovedReviewsForSchool } from "@/lib/repositories/reviewRepository";
+import { getPublishedSchoolReviews } from "@/lib/firebase/reviewPortalRepository";
 import { SchoolProfileView } from "@/components/profile/SchoolProfileView";
 
 interface SchoolPageProps {
@@ -37,7 +37,7 @@ export default async function SchoolDetailPage({ params }: SchoolPageProps) {
 
   const [relatedSchools, reviewsData] = await Promise.all([
     getRelatedSchools(school.id, school.city, school.boardCurriculum, 3),
-    getApprovedReviewsForSchool(school.id),
+    getPublishedSchoolReviews(school.id),
   ]);
 
   return (

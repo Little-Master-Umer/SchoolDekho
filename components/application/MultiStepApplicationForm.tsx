@@ -847,7 +847,7 @@ export function MultiStepApplicationForm() {
                     />
                   </label>
                   <p className="text-[11px] text-charcoal-500">
-                    Development local vault (`private_uploads/` outside `public/`). Max 10 MB per file.
+                    Private Firebase Storage upload, restricted to your account. Max 10 MB per file.
                   </p>
                 </div>
 

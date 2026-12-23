@@ -1,6 +1,6 @@
 # System Architecture — SchoolDekho
 
-SchoolDekho is architected as a **Modular Monolith** using the Next.js 14 App Router, TypeScript, Tailwind CSS, and Prisma ORM.
+SchoolDekho is a **Modular Monolith** using the Next.js 14 App Router, TypeScript, and Tailwind CSS. Firebase Authentication, the named Firestore database, and Firebase Storage back public discovery and authenticated portals. Prisma/SQLite remains for local and legacy workflows, not the migrated portal persistence path.
 
 ---
 
@@ -10,53 +10,43 @@ A modular monolith was selected to maximize developer velocity, type safety, and
 
 ```mermaid
 flowchart TD
-    subgraph UI_Layer ["Presentation Layer (app/* & components/*)"]
-        LandingPage["app/page.tsx (Server Component)"]
-        CatalogPage["app/schools/page.tsx (Server Component)"]
-        CatalogClient["components/discovery/SchoolCatalog.tsx (Client Component)"]
-        DossierPage["app/schools/[slug]/page.tsx (Server Component)"]
-        RepPortal["app/school/application/page.tsx (Server Component)"]
-        AdminQueue["app/admin/applications/page.tsx (Server Component)"]
-        AdminDossier["app/admin/applications/[id]/page.tsx (Server Component)"]
+    subgraph UI_Layer ["Next.js UI (app/* & components/*)"]
+        PublicPages["Discovery and school profiles"]
+        ParentPortal["/my-visits"]
+        RepPortals["/school/application and /school/appointments"]
+        AdminPortals["/admin/applications and /admin/reviews"]
     end
 
-    subgraph Action_Layer ["Server Actions & Validation (app/actions/* & lib/validation/*)"]
-        AppActions["app/actions/applicationActions.ts"]
-        ZodSchemas["lib/validation/school.ts"]
+    subgraph Firebase_Access ["Firebase client repositories and validation"]
+        SchoolRepo["Public school repository"]
+        PortalRepos["Application, booking, and review repositories"]
+        Auth["Firebase Auth and role gate"]
+        Rules["Firestore Security Rules"]
     end
 
-    subgraph Data_Layer ["Data Access Repositories (lib/repositories/*)"]
-        SchoolRepo["lib/repositories/schoolRepository.ts"]
-        AppRepo["lib/repositories/applicationRepository.ts"]
-        AdminRepo["lib/repositories/adminRepository.ts"]
+    subgraph Firebase_Data ["Shared Firebase project"]
+        Firestore[("Named Firestore database")]
+        Storage[("Firebase Storage")]
     end
 
-    subgraph DB_Layer ["Database & ORM Layer"]
-        PrismaClient["lib/prisma.ts (Singleton)"]
-        SQLiteDB[("prisma/dev.db (SQLite)")]
+    subgraph Legacy ["Local and legacy workflows"]
+        Prisma["Prisma client"]
+        SQLite[("prisma/dev.db")]
     end
 
-    LandingPage --> SchoolRepo
-    CatalogPage --> SchoolRepo
-    CatalogPage --> CatalogClient
-    DossierPage --> SchoolRepo
-    RepPortal --> AppRepo
-    AdminQueue --> AdminRepo
-    AdminDossier --> AdminRepo
-
-    CatalogClient -.->|URL Filters| CatalogPage
-    RepPortal -.->|Form Resubmit| AppActions
-    AdminDossier -.->|Decision Dialog| AppActions
-
-    AppActions --> ZodSchemas
-    AppActions --> AppRepo
-    AppActions --> AdminRepo
-
-    SchoolRepo --> PrismaClient
-    AppRepo --> PrismaClient
-    AdminRepo --> PrismaClient
-
-    PrismaClient --> SQLiteDB
+    PublicPages --> SchoolRepo
+    PublicPages --> PortalRepos
+    ParentPortal --> Auth
+    RepPortals --> Auth
+    AdminPortals --> Auth
+    ParentPortal --> PortalRepos
+    RepPortals --> PortalRepos
+    AdminPortals --> PortalRepos
+    SchoolRepo --> Firestore
+    SchoolRepo --> Storage
+    PortalRepos --> Rules
+    Rules --> Firestore
+    Prisma --> SQLite
 ```
 
 ---
@@ -64,21 +54,21 @@ flowchart TD
 ## 2. Layer Responsibilities
 
 ### 1. Presentation Layer (`app/*`, `components/*`)
-- **Server Components (Default)**: Next.js Server Components fetch data directly from typed repositories during SSR/ISR. They emit zero client-side JavaScript for data fetching and keep database queries on the server.
-- **Client Components (`'use client'`)**: Restricted strictly to leaf interactions requiring browser state (e.g. mobile filter drawers, image lightbox, favorites toggle, multi-step form steps, modal dialogs).
-- **Rule**: Client components never import `@prisma/client` or perform direct database queries.
+- **Public Server Components**: Load approved public school and review records through typed Firebase repositories.
+- **Authenticated Client Portals**: Resolve the signed-in Firebase account, then call portal repositories for data. Firestore Security Rules enforce authorization; a client-side role check is only a UX gate.
+- **Rule**: Client components never import `@prisma/client`; all Firestore access goes through `lib/firebase/*` repositories and deployed rules.
 
 ### 2. Validation Layer (`lib/validation/school.ts`)
 - Implements Zod schemas for discovery search parameters, multi-step application inputs, and administrative review decisions.
 - Enforces strict constraints, such as mandatory non-empty justification reasons for rejections and correction requests.
 
-### 3. Data Access Layer (`lib/repositories/*`)
-- Centralizes all Prisma queries into typed service functions:
-  - `schoolRepository.ts`: `getPublishedSchools()`, `searchPublishedSchools()`, `getPublishedSchoolBySlug()`, `getFeaturedSchools()`, `getDistinctCities()`.
-  - `applicationRepository.ts`: `createSchoolApplication()`, `getApplicationForRepresentative()`, `resubmitApplicationWithCorrections()`.
-  - `adminRepository.ts`: `getApplicationMetrics()`, `getApplicationsForReview()`, `getApplicationDossierById()`, `executeApplicationReviewDecision()`.
-- Guarantees that public functions enforce `status === 'APPROVED'` at the database query level, preventing unverified schools from ever leaking into public payloads.
+### 3. Data Access Layer (`lib/firebase/*`)
+- `schoolRepository.ts` reads only `APPROVED` public school mirrors and published public review mirrors.
+- `applicationPortalRepository.ts` handles representative submissions, administrator decisions, status history, and approved-school publication.
+- `bookingPortalRepository.ts` and `reviewPortalRepository.ts` handle authenticated parent, representative, and administrator portal operations.
+- Strict Zod mappings prevent Prisma-only fields or unsupported enum values from being written to the shared Android/Web Firestore schema.
 
-### 4. Database Layer (`prisma/*`, `lib/prisma.ts`)
-- Manages connection lifecycle via a global singleton (`globalForPrisma`) preventing connection pool exhaustion in development hot reloading.
-- Connects to `prisma/dev.db` via SQLite for zero-setup local execution, fully architected for seamless migration to PostgreSQL in production.
+### 4. Database and Storage Layers
+- The named Firestore database stores public approved-school mirrors, private representative records, parent bookings, inquiries, reviews, and status history. Firestore Security Rules are the authorization boundary for client SDK operations.
+- Firebase Storage contains public school imagery and private verification documents; storage rules isolate private documents by UID and administrator role.
+- Prisma/SQLite is retained for local and legacy development workflows and must not be assumed to exist on Vercel.

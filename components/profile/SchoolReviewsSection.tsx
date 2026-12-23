@@ -4,23 +4,15 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Star,
-  ThumbsUp,
-  Flag,
   ShieldCheck,
   MessageSquare,
-  AlertTriangle,
   CheckCircle2,
-  X,
   ShieldAlert,
   Send,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { useDemoAuth } from "@/components/layout/DemoRoleContext";
-import {
-  submitParentReviewAction,
-  markReviewHelpfulAction,
-  flagReviewAction,
-} from "@/app/actions/communityActions";
+import { createFirebaseSchoolReview } from "@/lib/firebase/reviewPortalRepository";
 
 interface ReviewItem {
   id: string;
@@ -39,7 +31,6 @@ interface ReviewItem {
 
 interface SchoolReviewsSectionProps {
   schoolId: string;
-  schoolSlug: string;
   schoolName: string;
   reviews: ReviewItem[];
   summary: {
@@ -51,7 +42,6 @@ interface SchoolReviewsSectionProps {
 
 export function SchoolReviewsSection({
   schoolId,
-  schoolSlug,
   schoolName,
   reviews,
   summary,
@@ -62,9 +52,15 @@ export function SchoolReviewsSection({
   // Write review form state
   const [formOpen, setFormOpen] = useState(false);
   const [authorName, setAuthorName] = useState(currentUser.name);
-  const [authorRelation, setAuthorRelation] = useState<"PARENT" | "ALUMNI" | "GUARDIAN">("PARENT");
+  const [authorRelation, setAuthorRelation] =
+    useState<"CURRENT_PARENT" | "PROSPECTIVE_PARENT" | "ALUMNI_PARENT">(
+      "CURRENT_PARENT"
+    );
   const [childGrade, setChildGrade] = useState("");
   const [rating, setRating] = useState(5);
+  const [academicsRating, setAcademicsRating] = useState(5);
+  const [feeTransparencyRating, setFeeTransparencyRating] = useState(5);
+  const [safetyRating, setSafetyRating] = useState(5);
   const [title, setTitle] = useState("");
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -74,102 +70,50 @@ export function SchoolReviewsSection({
     signals?: string[];
   } | null>(null);
 
-  // Helpful clicked tracker
-  const [votedIds, setVotedIds] = useState<string[]>([]);
-
-  // Flag review modal state
-  const [flaggingReviewId, setFlaggingReviewId] = useState<string | null>(null);
-  const [flagReason, setFlagReason] = useState<"SPAM" | "FAKE_REVIEW" | "OFFENSIVE" | "ADVERTISING" | "INACCURATE">("SPAM");
-  const [flagDetails, setFlagDetails] = useState("");
-  const [flagSubmitting, setFlagSubmitting] = useState(false);
-  const [flagSuccessMsg, setFlagSuccessMsg] = useState<string | null>(null);
-
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setSubmitFeedback(null);
 
-    const res = await submitParentReviewAction(
-      {
+    try {
+      const result = await createFirebaseSchoolReview({
         schoolId,
-        authorName,
-        authorRelation,
-        childGrade,
+        reviewerName: authorName,
+        reviewerRole: authorRelation,
+        studentGrade: childGrade,
         rating,
+        academicsRating,
+        feeTransparencyRating,
+        safetyRating,
         title,
         comment,
-      },
-      currentUser.id,
-      schoolSlug
-    );
-
-    setSubmitting(false);
-
-    if (!res.success) {
+      });
+      if (result.moderationStatus === "FLAGGED") {
+        setSubmitFeedback({
+          type: "blocked",
+          message:
+            "Your review was held for admin moderation because it triggered an automated authenticity check.",
+          signals: result.anomalyFlags,
+        });
+      } else {
+        setSubmitFeedback({
+          type: "published",
+          message: "Thank you! Your review has been published.",
+        });
+        setTitle("");
+        setComment("");
+        setChildGrade("");
+        setFormOpen(false);
+      }
+      router.refresh();
+    } catch (error) {
       setSubmitFeedback({
         type: "error",
-        message: res.error || "Could not submit your review.",
-      });
-      return;
-    }
-
-    if (res.isBlocked) {
-      setSubmitFeedback({
-        type: "blocked",
         message:
-          res.status === "SPAM"
-            ? "Blocked by Automated Spam Guard: this submission triggered commercial/spam policy rules and has been quarantined for Admin Moderation."
-            : "Held for Moderation: your review was queued for verification committee review before public display.",
-        signals: res.signals,
+          error instanceof Error ? error.message : "Could not submit your review.",
       });
-    } else {
-      setSubmitFeedback({
-        type: "published",
-        message: "Thank you! Your parent review passed authenticity checks and is now published.",
-      });
-      setTitle("");
-      setComment("");
-      setChildGrade("");
-      setFormOpen(false);
-    }
-
-    router.refresh();
-  };
-
-  const handleHelpful = async (reviewId: string) => {
-    if (votedIds.includes(reviewId)) return;
-    setVotedIds((prev) => [...prev, reviewId]);
-    await markReviewHelpfulAction(reviewId, schoolSlug);
-    router.refresh();
-  };
-
-  const handleFlagSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!flaggingReviewId) return;
-    setFlagSubmitting(true);
-
-    const res = await flagReviewAction(
-      {
-        reviewId: flaggingReviewId,
-        reason: flagReason,
-        details: flagDetails,
-      },
-      currentUser.id,
-      currentUser.name,
-      schoolSlug
-    );
-
-    setFlagSubmitting(false);
-    setFlaggingReviewId(null);
-    setFlagDetails("");
-
-    if (res.success) {
-      setFlagSuccessMsg(
-        res.quarantined
-          ? "Report submitted. Multiple community flags triggered automatic quarantine pending admin review."
-          : "Report logged in the Admin Moderation Queue. Thank you for keeping SchoolDekho spam-free."
-      );
-      router.refresh();
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -274,21 +218,6 @@ export function SchoolReviewsSection({
         </div>
       )}
 
-      {flagSuccessMsg && (
-        <div className="p-3.5 rounded-xl bg-forest-50 border border-forest-200 text-xs text-forest-900 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Flag className="w-4 h-4 text-forest-700" />
-            <span>{flagSuccessMsg}</span>
-          </div>
-          <button
-            onClick={() => setFlagSuccessMsg(null)}
-            className="text-charcoal-500 hover:text-charcoal-900"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Write Review Form */}
       {formOpen && (
         <form
@@ -325,27 +254,55 @@ export function SchoolReviewsSection({
               </label>
               <select
                 value={authorRelation}
-                onChange={(e) => setAuthorRelation(e.target.value as any)}
+                onChange={(e) =>
+                  setAuthorRelation(
+                    e.target.value as
+                      | "CURRENT_PARENT"
+                      | "PROSPECTIVE_PARENT"
+                      | "ALUMNI_PARENT"
+                  )
+                }
                 className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900"
               >
-                <option value="PARENT">Current / Former Parent</option>
-                <option value="GUARDIAN">Guardian</option>
-                <option value="ALUMNI">Alumni</option>
+                <option value="CURRENT_PARENT">Current Parent</option>
+                <option value="PROSPECTIVE_PARENT">Prospective Parent</option>
+                <option value="ALUMNI_PARENT">Alumni Parent</option>
               </select>
             </div>
 
             <div>
               <label className="text-[11px] font-semibold text-charcoal-700 block mb-1">
-                Child Grade / Cohort (Optional)
+                Child Grade / Cohort *
               </label>
               <input
                 type="text"
+                required
+                minLength={2}
+                maxLength={40}
                 placeholder="e.g. Prep School (Grade 7)"
                 value={childGrade}
                 onChange={(e) => setChildGrade(e.target.value)}
                 className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <RatingSelect
+              label="Academics"
+              value={academicsRating}
+              onChange={setAcademicsRating}
+            />
+            <RatingSelect
+              label="Fee Transparency"
+              value={feeTransparencyRating}
+              onChange={setFeeTransparencyRating}
+            />
+            <RatingSelect
+              label="Safety"
+              value={safetyRating}
+              onChange={setSafetyRating}
+            />
           </div>
 
           {/* Interactive Star Picker */}
@@ -475,32 +432,6 @@ export function SchoolReviewsSection({
                   </div>
                 </div>
 
-                {/* Actions: Helpful & Flag */}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleHelpful(rev.id)}
-                    disabled={votedIds.includes(rev.id)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
-                      votedIds.includes(rev.id)
-                        ? "bg-forest-100 border-forest-300 text-forest-900"
-                        : "bg-ivory-100 border-ivory-300 text-charcoal-700 hover:bg-ivory-200"
-                    }`}
-                  >
-                    <ThumbsUp className="w-3 h-3" />
-                    <span>Helpful ({rev.helpfulCount})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setFlaggingReviewId(rev.id)}
-                    title="Report spam or policy violation"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-ivory-300 bg-ivory-100 text-charcoal-600 hover:text-red-700 hover:border-red-300 hover:bg-red-50 transition-colors"
-                  >
-                    <Flag className="w-3 h-3" />
-                    <span>Flag</span>
-                  </button>
-                </div>
               </div>
 
               <div>
@@ -536,75 +467,33 @@ export function SchoolReviewsSection({
         )}
       </div>
 
-      {/* Report / Flag Modal */}
-      {flaggingReviewId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-950/70 backdrop-blur-sm">
-          <div className="bg-ivory-50 rounded-3xl max-w-md w-full border border-ivory-300 shadow-modal overflow-hidden">
-            <div className="bg-forest-950 text-ivory-100 p-5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-brass-400" />
-                <h4 className="font-serif text-lg font-bold">Flag Review for Moderation</h4>
-              </div>
-              <button
-                aria-label="Close flag dialog"
-                onClick={() => setFlaggingReviewId(null)}
-                className="p-1 rounded-full text-ivory-300 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleFlagSubmit} className="p-5 space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-charcoal-700 block mb-1.5">
-                  Reason for Flagging *
-                </label>
-                <select
-                  value={flagReason}
-                  onChange={(e) => setFlagReason(e.target.value as any)}
-                  className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2 text-xs text-charcoal-900"
-                >
-                  <option value="SPAM">Commercial Spam / Bot Content</option>
-                  <option value="ADVERTISING">Unauthorized Tuition / Third-Party Ad</option>
-                  <option value="FAKE_REVIEW">Fake / Non-Parent Hearsay Review</option>
-                  <option value="INACCURATE">Fabricated Fee or Policy Claims</option>
-                  <option value="OFFENSIVE">Abusive or Offensive Language</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-charcoal-700 block mb-1">
-                  Additional Context (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Provide specific details for the admin moderation team..."
-                  value={flagDetails}
-                  onChange={(e) => setFlagDetails(e.target.value)}
-                  className="w-full bg-ivory-100 border border-ivory-300 rounded-xl p-2.5 text-xs text-charcoal-900"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFlaggingReviewId(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-charcoal-600 hover:bg-ivory-200"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={flagSubmitting}
-                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-red-700 text-ivory-50 hover:bg-red-800 disabled:opacity-50"
-                >
-                  {flagSubmitting ? "Reporting..." : "Submit Flag to Admin"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </section>
+  );
+}
+
+function RatingSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (rating: number) => void;
+}) {
+  return (
+    <label className="text-[11px] font-semibold text-charcoal-700">
+      {label} *
+      <select
+        className="mt-1 block w-full rounded-xl border border-ivory-300 bg-ivory-100 px-3 py-2 text-xs text-charcoal-900"
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {[5, 4, 3, 2, 1].map((rating) => (
+          <option key={rating} value={rating}>
+            {rating} out of 5
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

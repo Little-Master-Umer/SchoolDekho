@@ -151,3 +151,39 @@ test("uses the configured named Firestore database when its environment variable
     });
   }
 });
+
+test("validates reviews against the shared Firestore review contract", async () => {
+  const { FirebaseSchoolReviewSchema } = await import(
+    "../lib/firebase/reviewPortalRepository"
+  );
+  const review = FirebaseSchoolReviewSchema.parse({
+    userId: "firebase-user-1",
+    schoolId: "north-star-school",
+    schoolName: "North Star School",
+    reviewerName: "Parent Reviewer",
+    reviewerRole: "CURRENT_PARENT",
+    studentGrade: "Grade 5",
+    rating: 4,
+    academicsRating: 5,
+    feeTransparencyRating: 4,
+    safetyRating: 4,
+    title: "A thoughtful learning environment",
+    comment: "The teachers communicate well and the campus is welcoming.",
+    verifiedVisit: false,
+    helpfulCount: 0,
+    anomalyScore: 0,
+    anomalyRisk: "LOW",
+    anomalyFlags: [],
+    moderationStatus: "PUBLISHED",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+  });
+
+  assert.equal(review.rating, 4);
+  assert.throws(() =>
+    FirebaseSchoolReviewSchema.parse({ ...review, unexpectedField: true })
+  );
+  assert.throws(() =>
+    FirebaseSchoolReviewSchema.parse({ ...review, rating: 6 })
+  );
+});

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDemoAuth } from "@/components/layout/DemoRoleContext";
 import { SchoolCard, SchoolCardProps } from "@/components/discovery/SchoolCard";
-import { cancelParentAppointmentAction } from "@/app/actions/communityActions";
+import { cancelFirebaseTourBooking } from "@/lib/firebase/bookingPortalRepository";
 import { formatDate } from "@/lib/utils";
 import {
   CalendarCheck,
@@ -20,19 +20,40 @@ import {
 } from "lucide-react";
 
 interface ParentHubViewProps {
-  appointments: any[];
-  inquiries: any[];
+  appointments: {
+    id: string;
+    referenceCode: string;
+    school: { id: string; name: string; slug: string; city: string };
+    targetGrade: string;
+    preferredDate: string;
+    preferredWindow: string;
+    confirmedSlot: string | null;
+    schoolResponseNote: string | null;
+    status: string;
+  }[];
+  inquiries: {
+    id: string;
+    school: { id: string; name: string; slug: string; city: string };
+    createdAt: Date;
+    status: string;
+    subject: string;
+    message: string;
+    responseText?: string;
+  }[];
   allApprovedSchools: SchoolCardProps[];
+  onDataChanged: () => void;
 }
 
 export function ParentHubView({
   appointments,
   inquiries,
   allApprovedSchools,
+  onDataChanged,
 }: ParentHubViewProps) {
   const router = useRouter();
   const { currentUser, favorites } = useDemoAuth();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const shortlistedSchools = allApprovedSchools.filter((s) =>
     favorites.includes(s.id)
@@ -40,9 +61,18 @@ export function ParentHubView({
 
   const handleCancel = async (appointmentId: string) => {
     setCancellingId(appointmentId);
-    await cancelParentAppointmentAction(appointmentId, "user-parent-demo");
-    setCancellingId(null);
-    router.refresh();
+    setActionError(null);
+    try {
+      await cancelFirebaseTourBooking(appointmentId);
+      onDataChanged();
+      router.refresh();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not cancel this visit."
+      );
+    } finally {
+      setCancellingId(null);
+    }
   };
 
   const statusBadge = (status: string) => {
@@ -92,6 +122,11 @@ export function ParentHubView({
 
       {/* Section 1: Campus Tour Appointments */}
       <section className="space-y-4">
+        {actionError && (
+          <div className="rounded-xl border border-red-300 bg-red-100 p-3 text-xs text-red-900">
+            {actionError}
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-2xl font-bold text-charcoal-950 flex items-center gap-2">
             <CalendarCheck className="w-5 h-5 text-forest-700" />

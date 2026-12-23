@@ -4,28 +4,28 @@ This document transparently records the known technical constraints, development
 
 ---
 
-## 1. Development Authentication (Demo Persona Bar)
-- **Current Behavior**: The application uses `DemoRoleBar` and `DemoRoleContext` to allow instant switching between Parent (`user-parent-demo`), Representative (`user-rep-demo`), and Admin (`user-admin-demo`).
-- **Limitation**: This is an interactive demo harness and **not** a production authentication mechanism. There are no salted passwords, OAuth providers, or signed JWT session cookies protecting the routes.
-- **Production Requirement**: Replace `demo-auth.ts` with NextAuth.js or Clerk before deploying to a public internet domain.
+## 1. Firebase Authentication Configuration
+- **Current Behavior**: Web portals use Google sign-in in the shared Firebase project. Roles derive from the authenticated UID, `/admins/{uid}`, and owned school application records; Firestore rules authorize portal reads and writes.
+- **Limitation**: Local and production Firebase environment values and authorized domains must be configured. A client-side role gate is not an authorization boundary; the deployed Firestore rules remain authoritative.
+- **Production Requirement**: Restrict the Firebase API key by HTTP referrer, provision administrators out-of-band, and verify production authorized domains before release.
 
 ---
 
-## 2. Local File Storage Scope
-- **Current Behavior**: Verification documents uploaded during the 5-step onboarding wizard or correction resubmission are validated by MIME type and size via `POST /api/documents/upload` and written locally into `private_uploads/` (outside `public/`), storing metadata and opaque `private-vault://` references in SQLite.
-- **Limitation**: Local disk storage is suitable only for local workstation development and single-node evaluation; ephemeral serverless hosts do not persist local disk writes. No binary download viewer endpoint or antivirus scanner is wired in Phase 1.
-- **Production Requirement**: Integrate AWS S3 or Cloudflare R2 with pre-signed URLs and malware scanning as documented in `docs/FILE_STORAGE.md`.
+## 2. Document Storage and Review Access
+- **Current Behavior**: The Firebase onboarding flow uploads images and private verification documents to Firebase Storage and stores only private document metadata and storage keys in Firestore.
+- **Limitation**: No malware scanner or complete administrator document download/viewer workflow is wired. The shared Firestore review contract has no public community-flag path or secure public helpful-vote path, so those controls are not exposed; automated spam signals and administrator moderation remain available.
+- **Production Requirement**: Add malware scanning and a secure admin-only document viewer. Extend the shared Android/Web Firestore contract before adding public review voting or community reports.
 
 ---
 
-## 3. SQLite Database Concurrency
-- **Current Behavior**: The local development database is stored in a single file at `prisma/dev.db`.
-- **Limitation**: SQLite operates on file-level locks during write transactions. While ideal for local development, it cannot support multi-instance serverless deployments or high concurrent write volumes.
-- **Production Requirement**: Migrate to hosted PostgreSQL prior to production launch as documented in `docs/DATABASE_DESIGN.md`.
+## 3. Legacy SQLite Workflows
+- **Current Behavior**: Prisma and SQLite remain in the repository for local/legacy seed and repository workflows.
+- **Limitation**: A local `prisma/dev.db` file is not available to Vercel serverless functions and is not the persistence layer for Firebase-backed public and portal pages.
+- **Production Requirement**: Migrate or remove any remaining Prisma-backed production action before exposing it publicly; do not treat local SQLite as a shared production database.
 
 ---
 
 ## 4. Campus Visit Scheduling Scope
-- **Current Behavior**: Parents submit preferred dates and visit windows (`CampusAppointment`) which persist in SQLite and appear immediately on the School Representative panel (`/school/appointments`) for manual slot confirmation, rescheduling, or cancellation, and on the Parent Hub (`/my-visits`).
-- **Limitation**: External calendar sync (Google Calendar, Outlook) and automated SMS/email notification delivery are not wired in this local development release.
-- **Production Requirement**: Add transactional email/SMS dispatch and optional calendar webhooks in Phase 2 (`docs/ROADMAP.md`).
+- **Current Behavior**: Firebase stores parent tour requests; representatives can confirm or cancel requests using the shared Firestore status and slot enums.
+- **Limitation**: External calendar sync (Google Calendar, Outlook), automated SMS/email notifications, and a completed-tour state are not part of the current Firestore contract.
+- **Production Requirement**: Coordinate any status/slot contract expansion with the Android client and deployed Firestore rules before adding calendar or notification integrations.

@@ -16,10 +16,10 @@
 - **Parent-Centric Editorial Discovery**: Warm ivory canvas (`#FAF8F2`), deep forest green identity (`#183A2D`), rich charcoal typography, and restrained brass accents.
 - **Three Fully Functional Core Modules**:
   1. **Module A (Public School Discovery)**: Photographic search with Pakistani city selectors, quick filters (Cambridge, IB, FBISE, Boarding), live multi-faceted filters (including offered grades and PKR fee brackets), sorting, persistent shortlists, `/my-visits` Parent Hub, and `/compare` side-by-side matrix.
-  2. **Module B (School Dossier Pages)**: Adaptive photographic mosaic layout with full gallery lightbox, itemized PKR fee schedules, categorized facilities, admission requirements, persisted campus tour booking, direct admissions inquiries, and spam-protected parent reviews.
-  3. **Module C (Registration, Admissions Desk & Verification)**: 5-step onboarding wizard, isolated private document vault upload (`private_uploads/`), representative status tracker & `/school/appointments` desk (manage visits, inquiries, and review replies), plus admin queues (`/admin/applications` and `/admin/reviews`) and the `/admin/firebase-publish` approved-school mirror tool.
-- **Strict Separation of Concerns**: Modular monolith architecture decoupling presentation components from typed repository queries and Prisma ORM. Unapproved schools are never exposed to public routes.
-- **Firebase Integration**: Google sign-in, named Firestore database access, user-owned shortlists, school application submission, and private Firebase Storage uploads. The complete Prisma-to-Firestore cutover is still in progress; see the [Firebase Integration Guide](./docs/FIREBASE_INTEGRATION.md).
+  2. **Module B (School Dossier Pages)**: Adaptive photographic mosaic layout with full gallery lightbox, itemized PKR fee schedules, categorized facilities, admission requirements, Firestore-backed campus visit requests and inquiries, and schema-validated parent reviews.
+  3. **Module C (Registration, Admissions Desk & Verification)**: 5-step onboarding wizard, private Firebase Storage document uploads, representative status tracker and `/school/appointments` desk, plus Firebase-backed `/admin/applications` and `/admin/reviews` portals.
+- **Strict Separation of Concerns**: Modular monolith architecture decoupling presentation, validation, Firebase repositories, and Firestore Security Rules. Unapproved schools are never exposed to public routes.
+- **Firebase Integration**: Google sign-in and all public discovery, school application, parent visit, representative admissions, and review moderation data use the named Firestore database. See the [Firebase Integration Guide](./docs/FIREBASE_INTEGRATION.md).
 
 ---
 
@@ -41,16 +41,12 @@ cp .env.example .env.local
 # Install dependencies
 npm install
 
-# Synchronize local SQLite database (prisma/dev.db)
-npx prisma db push
-
-# Seed realistic premier schools and review dossiers
-npm run db:seed
-
 # Start development server
 npm run dev
 ```
 Open **[http://localhost:3000](http://localhost:3000)** in your browser.
+
+Public schools and portal data are read from the configured shared Firebase project. The local Prisma schema and seed script are retained for legacy development workflows; they do not seed Firestore.
 
 ---
 

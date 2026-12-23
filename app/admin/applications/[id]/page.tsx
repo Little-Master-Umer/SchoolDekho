@@ -1,22 +1,20 @@
-import React from "react";
-import { notFound } from "next/navigation";
-import { getApplicationDossierById } from "@/lib/repositories/adminRepository";
-import { ApplicationDossierView } from "@/components/admin/ApplicationDossierView";
+import { AdminApplicationDossierPortal } from "@/components/admin/AdminApplicationDossierPortal";
 
 interface ApplicationDetailPageProps {
-  params: {
-    id: string;
-  };
+  params: { id: string };
+  searchParams: { ownerUid?: string };
 }
 
 export const dynamic = "force-dynamic";
 
-export default async function ApplicationDetailPage({ params }: ApplicationDetailPageProps) {
-  const application = await getApplicationDossierById(params.id);
-
-  if (!application) {
-    notFound();
-  }
-
-  return <ApplicationDossierView application={application} />;
+export default function ApplicationDetailPage({
+  params,
+  searchParams,
+}: ApplicationDetailPageProps) {
+  return (
+    <AdminApplicationDossierPortal
+      schoolId={params.id}
+      ownerUid={searchParams.ownerUid}
+    />
+  );
 }
