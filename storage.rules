@@ -1,0 +1,45 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        firestore.exists(/databases/ai-studio-android-schoolde-5c478eee-9ead-4c87-b9c6-cfc8fdc936ed/documents/admins/$(request.auth.uid)) ||
+        (
+          request.auth.token.email == 'www.umermuhammad21@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    match /private-documents/{userId}/{fileName} {
+      allow read, delete: if signedIn() &&
+        (request.auth.uid == userId || isAdmin());
+      allow create, update: if signedIn() &&
+        request.auth.uid == userId &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType in [
+          'application/pdf', 'image/jpeg', 'image/png'
+        ];
+    }
+
+    match /school-images/{userId}/{imageKey} {
+      allow read: if true;
+      allow create, update: if signedIn() &&
+        request.auth.uid == userId &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

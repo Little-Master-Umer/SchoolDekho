@@ -28,46 +28,49 @@ export type SchoolSearchParams = z.infer<typeof SchoolSearchSchema>;
 
 export const SchoolApplicationStep1Schema = z.object({
   name: z.string().min(3, "School name must be at least 3 characters").max(120),
-  tagline: z.string().min(5, "Tagline must be at least 5 characters").max(200),
+  tagline: z.string().min(5, "Tagline must be at least 5 characters").max(160),
   description: z.string().min(20, "Please provide a detailed overview (min 20 characters)").max(2000),
   schoolType: SchoolTypeEnum,
   genderPolicy: GenderPolicyEnum,
   boardCurriculum: CurriculumEnum,
-  establishedYear: z.coerce.number().int().min(1800).max(new Date().getFullYear()),
+  establishedYear: z.coerce.number().int().min(1840).max(2026),
   studentTeacherRatio: z.string().regex(/^\d{1,2}:\d{1,2}$/, "Must be in ratio format, e.g. 15:1"),
   academicSession: z.string().min(3).max(50).default("August to May"),
   website: z.string().url("Must be a valid URL").optional().or(z.literal("")),
 });
 
 export const SchoolApplicationStep2Schema = z.object({
-  address: z.string().min(5, "Address must be at least 5 characters").max(300),
+  address: z.string().min(5, "Address must be at least 5 characters").max(200),
   city: z.string().min(2, "City is required").max(60),
+  area: z.string().min(2, "Area is required").max(80),
   state: z.string().min(2, "Province/Region is required").max(60),
   pincode: z.string().regex(/^\d{5}$/, "Postal code must be 5 digits (e.g. 54000, 75500, 44000)"),
   phone: z.string().min(8, "Valid contact phone is required").max(20),
   email: z.string().email("Valid institutional email is required"),
+  mapCoordinates: z.string().min(3).max(60),
   campusSizeAcres: z.coerce.number().min(0.5, "Campus area must be at least 0.5 acres"),
   coverImage: z.string().url("Valid cover image URL is required"),
 });
 
 export const SchoolApplicationStep3Schema = z.object({
-  minAnnualFee: z.coerce.number().min(5000, "Minimum annual fee must be at least Rs. 5,000"),
-  maxAnnualFee: z.coerce.number().min(5000, "Maximum annual fee must be at least Rs. 5,000"),
-  gradeLevels: z.array(z.string()).min(1, "Select at least one grade offering"),
-  facilities: z.array(z.string()).min(2, "Select at least 2 facilities"),
+  minAnnualFee: z.coerce.number().int().min(5000, "Minimum annual fee must be at least Rs. 5,000").max(10_000_000),
+  maxAnnualFee: z.coerce.number().int().min(5000, "Maximum annual fee must be at least Rs. 5,000").max(10_000_000),
+  gradeLevels: z.array(z.string().min(1).max(80)).min(1, "Select at least one grade offering").max(16),
+  facilities: z.array(z.string().min(1).max(120)).min(2, "Select at least 2 facilities").max(20),
 });
 
 export const SchoolApplicationStep4Schema = z.object({
   documents: z.array(
     z.object({
       documentType: z.string().min(1),
-      title: z.string().min(1),
+      title: z.string().min(1).max(160),
       fileName: z.string().min(1),
-      fileSizeKb: z.number().int().positive(),
-      fileUrl: z.string().min(1),
+      fileSizeKb: z.number().int().positive().max(10240),
+      storageKey: z.string().min(1).max(512),
+      fileUrl: z.string().optional(),
       mimeType: z.string().default("application/pdf"),
     })
-  ).min(1, "At least one verification document is mandatory"),
+  ).min(1, "At least one verification document is mandatory").max(8),
 });
 
 export const FullSchoolApplicationSchema = SchoolApplicationStep1Schema
@@ -129,10 +132,11 @@ export const CorrectionResubmissionSchema = z.object({
   newDocument: z
     .object({
       documentType: z.string().min(1),
-      title: z.string().min(1),
+      title: z.string().min(1).max(160),
       fileName: z.string().min(1),
-      fileSizeKb: z.number().int().positive(),
-      fileUrl: z.string().min(1),
+      fileSizeKb: z.number().int().positive().max(10240),
+      storageKey: z.string().min(1).max(512),
+      fileUrl: z.string().optional(),
       mimeType: z.string().default("application/pdf"),
     })
     .optional(),

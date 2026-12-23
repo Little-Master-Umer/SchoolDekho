@@ -1,0 +1,504 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          request.auth.token.email == 'www.umermuhammad21@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function validDocumentId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function validDocumentMetadata(document) {
+      return document is map &&
+        document.keys().hasAll(['docType', 'fileName', 'fileSizeKb', 'status', 'storageKey']) &&
+        document.keys().hasOnly([
+          'docType', 'fileName', 'fileSizeKb', 'status', 'storageKey', 'flagNote'
+        ]) &&
+        document.docType is string && document.docType.size() >= 1 &&
+        document.docType.size() <= 60 &&
+        document.fileName is string && document.fileName.size() >= 1 &&
+        document.fileName.size() <= 160 &&
+        document.fileSizeKb is int && document.fileSizeKb >= 1 &&
+        document.fileSizeKb <= 10240 &&
+        document.status in ['PENDING', 'VERIFIED', 'REJECTED'] &&
+        document.storageKey is string && document.storageKey.size() >= 1 &&
+        document.storageKey.size() <= 512 &&
+        (!('flagNote' in document) ||
+          (document.flagNote is string && document.flagNote.size() <= 500));
+    }
+
+    function validDocuments(documents) {
+      return documents is list && documents.size() <= 8 &&
+        (documents.size() < 1 || validDocumentMetadata(documents[0])) &&
+        (documents.size() < 2 || validDocumentMetadata(documents[1])) &&
+        (documents.size() < 3 || validDocumentMetadata(documents[2])) &&
+        (documents.size() < 4 || validDocumentMetadata(documents[3])) &&
+        (documents.size() < 5 || validDocumentMetadata(documents[4])) &&
+        (documents.size() < 6 || validDocumentMetadata(documents[5])) &&
+        (documents.size() < 7 || validDocumentMetadata(documents[6])) &&
+        (documents.size() < 8 || validDocumentMetadata(documents[7]));
+    }
+
+    function validSchoolRecord(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'slug', 'name', 'city', 'area', 'address', 'postalCode',
+          'establishedYear', 'tagline', 'overview', 'curricula', 'schoolType',
+          'studentTeacherRatio', 'minAnnualFee', 'maxAnnualFee', 'admissionFee',
+          'securityDeposit', 'transportFee', 'billingCycle', 'featured',
+          'heroImageKey', 'galleryImageKeys', 'grades', 'facilities', 'documents',
+          'contactPhone', 'contactEmail', 'mapCoordinates', 'status', 'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'slug', 'name', 'city', 'area', 'address', 'postalCode',
+          'establishedYear', 'tagline', 'overview', 'curricula', 'schoolType',
+          'studentTeacherRatio', 'minAnnualFee', 'maxAnnualFee', 'admissionFee',
+          'securityDeposit', 'transportFee', 'billingCycle', 'featured',
+          'heroImageKey', 'galleryImageKeys', 'grades', 'facilities', 'documents',
+          'contactPhone', 'contactEmail', 'mapCoordinates', 'status', 'createdAt',
+          'updatedAt', 'actionReason', 'internalNotes'
+        ]) &&
+        data.userId == userId &&
+        data.slug is string && data.slug.size() >= 3 && data.slug.size() <= 100 &&
+        data.slug.matches('^[a-z0-9-]+$') &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 120 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 200 &&
+        data.postalCode is string && data.postalCode.matches('^[0-9]{5}$') &&
+        data.establishedYear is int && data.establishedYear >= 1840 &&
+        data.establishedYear <= 2026 &&
+        data.tagline is string && data.tagline.size() >= 3 && data.tagline.size() <= 160 &&
+        data.overview is string && data.overview.size() >= 10 && data.overview.size() <= 2000 &&
+        data.curricula is list && data.curricula.size() >= 1 && data.curricula.size() <= 6 &&
+        data.schoolType in ['DAY', 'BOARDING', 'DAY_BOARDING'] &&
+        data.studentTeacherRatio is string && data.studentTeacherRatio.size() >= 3 &&
+        data.studentTeacherRatio.size() <= 6 &&
+        data.studentTeacherRatio.matches('^[0-9]{1,2}:[0-9]{1,2}$') &&
+        data.minAnnualFee is int && data.minAnnualFee >= 0 && data.minAnnualFee <= 10000000 &&
+        data.maxAnnualFee is int && data.maxAnnualFee >= data.minAnnualFee &&
+        data.maxAnnualFee <= 10000000 &&
+        data.admissionFee is int && data.admissionFee >= 0 && data.admissionFee <= 2000000 &&
+        data.securityDeposit is int && data.securityDeposit >= 0 &&
+        data.securityDeposit <= 2000000 &&
+        data.transportFee is int && data.transportFee >= 0 && data.transportFee <= 1000000 &&
+        data.billingCycle in ['ANNUAL', 'QUARTERLY', 'MONTHLY'] &&
+        data.featured is bool &&
+        data.heroImageKey is string && data.heroImageKey.size() >= 1 &&
+        data.heroImageKey.size() <= 60 &&
+        data.galleryImageKeys is list && data.galleryImageKeys.size() >= 1 &&
+        data.galleryImageKeys.size() <= 6 &&
+        data.grades is list && data.grades.size() >= 1 && data.grades.size() <= 16 &&
+        data.facilities is list && data.facilities.size() <= 20 &&
+        validDocuments(data.documents) &&
+        data.contactPhone is string && data.contactPhone.size() >= 7 &&
+        data.contactPhone.size() <= 30 &&
+        data.contactEmail is string && data.contactEmail.size() >= 5 &&
+        data.contactEmail.size() <= 100 &&
+        data.mapCoordinates is string && data.mapCoordinates.size() >= 3 &&
+        data.mapCoordinates.size() <= 60 &&
+        data.status in [
+          'DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED',
+          'ACTION_REQUIRED', 'REJECTED', 'SUSPENDED'
+        ] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        (!('actionReason' in data) ||
+          (data.actionReason is string && data.actionReason.size() <= 500)) &&
+        (!('internalNotes' in data) ||
+          (data.internalNotes is string && data.internalNotes.size() <= 1000)) &&
+        (
+          !(data.status in ['ACTION_REQUIRED', 'REJECTED']) ||
+          ('actionReason' in data && data.actionReason.size() >= 5)
+        );
+    }
+
+    function validPublicSchool(data, schoolId) {
+      return data.keys().hasAll([
+          'ownerUid', 'slug', 'name', 'city', 'area', 'address', 'postalCode',
+          'establishedYear', 'tagline', 'overview', 'curricula', 'schoolType',
+          'studentTeacherRatio', 'minAnnualFee', 'maxAnnualFee', 'admissionFee',
+          'securityDeposit', 'transportFee', 'billingCycle', 'featured',
+          'heroImageKey', 'galleryImageKeys', 'grades', 'facilities',
+          'contactPhone', 'contactEmail', 'mapCoordinates', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'slug', 'name', 'city', 'area', 'address', 'postalCode',
+          'establishedYear', 'tagline', 'overview', 'curricula', 'schoolType',
+          'studentTeacherRatio', 'minAnnualFee', 'maxAnnualFee', 'admissionFee',
+          'securityDeposit', 'transportFee', 'billingCycle', 'featured',
+          'heroImageKey', 'galleryImageKeys', 'grades', 'facilities',
+          'contactPhone', 'contactEmail', 'mapCoordinates', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        validDocumentId(schoolId) &&
+        data.ownerUid is string && data.ownerUid.size() > 0 &&
+        data.slug is string && data.slug.size() >= 3 && data.slug.size() <= 100 &&
+        data.slug.matches('^[a-z0-9-]+$') &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 120 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 200 &&
+        data.postalCode is string && data.postalCode.matches('^[0-9]{5}$') &&
+        data.establishedYear is int && data.establishedYear >= 1840 &&
+        data.establishedYear <= 2026 &&
+        data.tagline is string && data.tagline.size() >= 3 && data.tagline.size() <= 160 &&
+        data.overview is string && data.overview.size() >= 10 && data.overview.size() <= 2000 &&
+        data.curricula is list && data.curricula.size() >= 1 && data.curricula.size() <= 6 &&
+        data.schoolType in ['DAY', 'BOARDING', 'DAY_BOARDING'] &&
+        data.studentTeacherRatio is string &&
+        data.studentTeacherRatio.matches('^[0-9]{1,2}:[0-9]{1,2}$') &&
+        data.minAnnualFee is int && data.minAnnualFee >= 0 && data.minAnnualFee <= 10000000 &&
+        data.maxAnnualFee is int && data.maxAnnualFee >= data.minAnnualFee &&
+        data.maxAnnualFee <= 10000000 &&
+        data.admissionFee is int && data.admissionFee >= 0 && data.admissionFee <= 2000000 &&
+        data.securityDeposit is int && data.securityDeposit >= 0 &&
+        data.securityDeposit <= 2000000 &&
+        data.transportFee is int && data.transportFee >= 0 && data.transportFee <= 1000000 &&
+        data.billingCycle in ['ANNUAL', 'QUARTERLY', 'MONTHLY'] &&
+        data.featured is bool &&
+        data.heroImageKey is string && data.heroImageKey.size() >= 1 &&
+        data.heroImageKey.size() <= 60 &&
+        data.galleryImageKeys is list && data.galleryImageKeys.size() >= 1 &&
+        data.galleryImageKeys.size() <= 6 &&
+        data.grades is list && data.grades.size() >= 1 && data.grades.size() <= 16 &&
+        data.facilities is list && data.facilities.size() <= 20 &&
+        data.contactPhone is string && data.contactPhone.size() >= 7 &&
+        data.contactPhone.size() <= 30 &&
+        data.contactEmail is string && data.contactEmail.size() >= 5 &&
+        data.contactEmail.size() <= 100 &&
+        data.mapCoordinates is string && data.mapCoordinates.size() >= 3 &&
+        data.mapCoordinates.size() <= 60 &&
+        data.status == 'APPROVED' &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function managesSchool(schoolId) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)).data.ownerUid ==
+          request.auth.uid;
+    }
+
+    function validTourBooking(data, userId, schoolId) {
+      return data.keys().hasAll([
+          'userId', 'schoolId', 'schoolName', 'city', 'parentName',
+          'parentPhone', 'parentEmail', 'studentGrade', 'preferredDate',
+          'preferredSlot', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'schoolId', 'schoolName', 'city', 'parentName',
+          'parentPhone', 'parentEmail', 'studentGrade', 'preferredDate',
+          'preferredSlot', 'notes', 'status', 'createdAt', 'updatedAt',
+          'referenceCode'
+        ]) &&
+        data.userId == userId && data.schoolId == schoolId &&
+        data.schoolName is string && data.schoolName.size() >= 3 &&
+        data.schoolName.size() <= 120 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+        data.parentName is string && data.parentName.size() >= 2 &&
+        data.parentName.size() <= 80 &&
+        data.parentPhone is string && data.parentPhone.size() >= 7 &&
+        data.parentPhone.size() <= 25 &&
+        data.parentEmail is string && data.parentEmail.size() >= 5 &&
+        data.parentEmail.size() <= 100 &&
+        data.studentGrade is string && data.studentGrade.size() >= 2 &&
+        data.studentGrade.size() <= 40 &&
+        data.preferredDate is string && data.preferredDate.size() >= 4 &&
+        data.preferredDate.size() <= 30 &&
+        data.preferredSlot in ['MORNING_0930', 'MIDDAY_1130', 'AFTERNOON_1400'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        data.status in ['REQUESTED', 'CONFIRMED', 'CANCELLED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time &&
+        (!('referenceCode' in data) ||
+          (data.referenceCode is string && data.referenceCode.size() <= 30));
+    }
+
+    function validReview(data, userId, schoolId) {
+      return data.keys().hasAll([
+          'userId', 'schoolId', 'schoolName', 'reviewerName', 'reviewerRole',
+          'studentGrade', 'rating', 'academicsRating', 'feeTransparencyRating',
+          'safetyRating', 'title', 'comment', 'verifiedVisit', 'helpfulCount',
+          'anomalyScore', 'anomalyRisk', 'anomalyFlags', 'moderationStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'schoolId', 'schoolName', 'reviewerName', 'reviewerRole',
+          'studentGrade', 'rating', 'academicsRating', 'feeTransparencyRating',
+          'safetyRating', 'title', 'comment', 'verifiedVisit', 'helpfulCount',
+          'anomalyScore', 'anomalyRisk', 'anomalyFlags', 'moderationStatus',
+          'moderatorNote', 'schoolReply', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId && data.schoolId == schoolId &&
+        data.schoolName is string && data.schoolName.size() >= 3 &&
+        data.schoolName.size() <= 120 &&
+        data.reviewerName is string && data.reviewerName.size() >= 2 &&
+        data.reviewerName.size() <= 80 &&
+        data.reviewerRole in [
+          'CURRENT_PARENT', 'PROSPECTIVE_PARENT', 'ALUMNI_PARENT', 'VERIFIED_VISITOR'
+        ] &&
+        data.studentGrade is string && data.studentGrade.size() >= 2 &&
+        data.studentGrade.size() <= 40 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.academicsRating is int && data.academicsRating >= 1 &&
+        data.academicsRating <= 5 &&
+        data.feeTransparencyRating is int && data.feeTransparencyRating >= 1 &&
+        data.feeTransparencyRating <= 5 &&
+        data.safetyRating is int && data.safetyRating >= 1 &&
+        data.safetyRating <= 5 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 1200 &&
+        data.verifiedVisit is bool &&
+        data.helpfulCount is int && data.helpfulCount >= 0 && data.helpfulCount <= 10000 &&
+        data.anomalyScore is int && data.anomalyScore >= 0 && data.anomalyScore <= 100 &&
+        data.anomalyRisk in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.anomalyFlags is list && data.anomalyFlags.size() <= 10 &&
+        data.moderationStatus in ['PUBLISHED', 'FLAGGED', 'REMOVED'] &&
+        (!('moderatorNote' in data) ||
+          (data.moderatorNote is string && data.moderatorNote.size() <= 400)) &&
+        (!('schoolReply' in data) ||
+          (data.schoolReply is string && data.schoolReply.size() <= 1000)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /admins/{adminId} {
+      allow read: if isSelf(adminId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /users/{userId}/schools/{schoolId} {
+      allow read: if isSelf(userId) || isAdmin();
+      allow create: if isSelf(userId) &&
+        validDocumentId(schoolId) &&
+        validSchoolRecord(request.resource.data, userId) &&
+        request.resource.data.status in ['DRAFT', 'SUBMITTED'];
+      allow update: if isAdmin()
+        ? validSchoolRecord(request.resource.data, userId)
+        : isSelf(userId) &&
+          validSchoolRecord(request.resource.data, userId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'slug', 'name', 'city', 'area', 'address', 'postalCode',
+            'establishedYear', 'tagline', 'overview', 'curricula', 'schoolType',
+            'studentTeacherRatio', 'minAnnualFee', 'maxAnnualFee', 'admissionFee',
+            'securityDeposit', 'transportFee', 'billingCycle', 'heroImageKey',
+            'galleryImageKeys', 'grades', 'facilities', 'documents',
+            'contactPhone', 'contactEmail', 'mapCoordinates', 'status',
+            'updatedAt', 'actionReason'
+          ]) &&
+          (
+            (resource.data.status == 'DRAFT' &&
+              request.resource.data.status in ['DRAFT', 'SUBMITTED']) ||
+            (resource.data.status == 'ACTION_REQUIRED' &&
+              request.resource.data.status == 'SUBMITTED')
+          );
+      allow delete: if isAdmin();
+    }
+
+    match /schools/{schoolId} {
+      allow get, list: if resource.data.status == 'APPROVED';
+      allow create, update: if isAdmin() &&
+        validPublicSchool(request.resource.data, schoolId);
+      allow delete: if isAdmin();
+
+      match /reviews/{reviewId} {
+        allow get, list: if resource.data.moderationStatus == 'PUBLISHED';
+        allow create: if signedIn() &&
+          validDocumentId(reviewId) &&
+          validReview(request.resource.data, request.auth.uid, schoolId) &&
+          getAfter(
+            /databases/$(database)/documents/users/$(request.auth.uid)/reviews/$(reviewId)
+          ).data == request.resource.data;
+        allow update: if isAdmin()
+          ? validReview(request.resource.data, resource.data.userId, schoolId)
+          : managesSchool(schoolId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'schoolReply', 'updatedAt'
+            ]);
+        allow delete: if isAdmin();
+      }
+
+      match /inquiries/{inquiryId} {
+        allow create: if signedIn() &&
+          request.resource.data.keys().hasAll([
+            'schoolId', 'parentUserId', 'parentName', 'parentEmail',
+            'parentPhone', 'subject', 'message', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.keys().hasOnly([
+            'schoolId', 'parentUserId', 'parentName', 'parentEmail',
+            'parentPhone', 'subject', 'message', 'status', 'responseText',
+            'createdAt', 'updatedAt'
+          ]) &&
+          request.resource.data.schoolId == schoolId &&
+          request.resource.data.parentUserId == request.auth.uid &&
+          request.resource.data.status == 'OPEN' &&
+          request.resource.data.parentName is string &&
+          request.resource.data.parentName.size() >= 2 &&
+          request.resource.data.parentName.size() <= 80 &&
+          request.resource.data.parentEmail is string &&
+          request.resource.data.parentEmail.size() >= 5 &&
+          request.resource.data.parentEmail.size() <= 100 &&
+          request.resource.data.subject is string &&
+          request.resource.data.subject.size() >= 4 &&
+          request.resource.data.subject.size() <= 140 &&
+          request.resource.data.message is string &&
+          request.resource.data.message.size() >= 15 &&
+          request.resource.data.message.size() <= 1200 &&
+          request.resource.data.createdAt is timestamp &&
+          request.resource.data.createdAt <= request.time &&
+          request.resource.data.updatedAt is timestamp &&
+          request.resource.data.updatedAt <= request.time;
+        allow get, list: if isAdmin() || managesSchool(schoolId) ||
+          (signedIn() && resource.data.parentUserId == request.auth.uid);
+        allow update: if isAdmin() || managesSchool(schoolId)
+          ? request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'responseText', 'updatedAt'
+            ])
+          : false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /users/{userId}/shortlist/{schoolId} {
+      allow read: if isSelf(userId) || isAdmin();
+      allow create: if isSelf(userId) &&
+        validDocumentId(schoolId) &&
+        request.resource.data.keys().hasAll([
+          'userId', 'schoolId', 'schoolName', 'city', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'userId', 'schoolId', 'schoolName', 'city', 'createdAt'
+        ]) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.schoolId == schoolId &&
+        request.resource.data.schoolName is string &&
+        request.resource.data.schoolName.size() >= 3 &&
+        request.resource.data.schoolName.size() <= 120 &&
+        request.resource.data.city is string &&
+        request.resource.data.city.size() >= 2 &&
+        request.resource.data.city.size() <= 60 &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.createdAt <= request.time &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)).data.status ==
+          'APPROVED';
+      allow update: if false;
+      allow delete: if isSelf(userId) || isAdmin();
+    }
+
+    match /users/{userId}/tourBookings/{bookingId} {
+      allow read: if isSelf(userId) || isAdmin() ||
+        managesSchool(resource.data.schoolId);
+      allow create: if isSelf(userId) &&
+        validDocumentId(bookingId) &&
+        validTourBooking(request.resource.data, userId, request.resource.data.schoolId) &&
+        exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)) &&
+        get(/databases/$(database)/documents/schools/$(request.resource.data.schoolId)).data.status ==
+          'APPROVED';
+      allow update: if isAdmin()
+        ? validTourBooking(request.resource.data, userId, resource.data.schoolId)
+        : (
+          isSelf(userId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'preferredDate', 'preferredSlot', 'notes', 'updatedAt'
+          ]) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.schoolId == resource.data.schoolId &&
+          request.resource.data.status == 'CANCELLED'
+        ) || (
+          managesSchool(resource.data.schoolId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'preferredDate', 'preferredSlot', 'notes', 'updatedAt'
+          ]) &&
+          request.resource.data.status in ['CONFIRMED', 'CANCELLED']
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /users/{userId}/statusHistory/{historyId} {
+      allow read: if isSelf(userId) || isAdmin();
+      allow create: if (isSelf(userId) || isAdmin()) &&
+        validDocumentId(historyId) &&
+        request.resource.data.keys().hasAll([
+          'userId', 'schoolId', 'schoolName', 'fromStatus', 'toStatus',
+          'actorRole', 'notes', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'userId', 'schoolId', 'schoolName', 'fromStatus', 'toStatus',
+          'actorRole', 'notes', 'createdAt'
+        ]) &&
+        request.resource.data.userId == userId &&
+        request.resource.data.schoolId is string &&
+        validDocumentId(request.resource.data.schoolId) &&
+        request.resource.data.schoolName is string &&
+        request.resource.data.schoolName.size() >= 3 &&
+        request.resource.data.schoolName.size() <= 120 &&
+        request.resource.data.fromStatus in [
+          'NEW', 'DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED',
+          'ACTION_REQUIRED', 'REJECTED', 'SUSPENDED'
+        ] &&
+        request.resource.data.toStatus in [
+          'DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED',
+          'ACTION_REQUIRED', 'REJECTED', 'SUSPENDED'
+        ] &&
+        request.resource.data.actorRole in [
+          'SCHOOL_REPRESENTATIVE', 'PLATFORM_ADMIN', 'SYSTEM'
+        ] &&
+        request.resource.data.notes is string &&
+        request.resource.data.notes.size() >= 1 &&
+        request.resource.data.notes.size() <= 500 &&
+        request.resource.data.createdAt is timestamp &&
+        request.resource.data.createdAt <= request.time;
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/reviews/{reviewId} {
+      allow read: if isSelf(userId) || isAdmin();
+      allow create: if isSelf(userId) &&
+        validDocumentId(reviewId) &&
+        validReview(request.resource.data, userId, request.resource.data.schoolId) &&
+        exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolId));
+      allow update: if isAdmin()
+        ? validReview(request.resource.data, userId, resource.data.schoolId)
+        : isSelf(userId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'helpfulCount', 'updatedAt'
+          ]) &&
+          request.resource.data.helpfulCount >= resource.data.helpfulCount &&
+          request.resource.data.helpfulCount <= 10000;
+      allow delete: if isAdmin();
+    }
+
+    match /{path=**}/schools/{schoolId} {
+      allow read: if isAdmin();
+    }
+
+    match /{path=**}/tourBookings/{bookingId} {
+      allow read: if isAdmin() || managesSchool(resource.data.schoolId);
+    }
+
+    match /{path=**}/reviews/{reviewId} {
+      allow read: if isAdmin();
+    }
+  }
+}

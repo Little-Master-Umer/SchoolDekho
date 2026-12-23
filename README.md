@@ -4,6 +4,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Prisma ORM](https://img.shields.io/badge/Prisma-5.22-2D3748?style=flat&logo=prisma)](https://www.prisma.io/)
+[![Firebase](https://img.shields.io/badge/Firebase-13.5-FFCA28?style=flat&logo=firebase)](https://firebase.google.com/)
 [![License](https://img.shields.io/badge/License-Proprietary-forest.svg)](LICENSE)
 
 **SchoolDekho** is a high-end school discovery and campus-visit marketplace designed specifically for parents in Pakistan searching for premier educational institutions (Cambridge O/A Levels, IB, Federal Board FBISE, Aga Khan Board AKU-EB, Matric/FSc). Inspired by the discovery and booking experience of Airbnb, it pairs photographic editorial presentation with transparent PKR annual fee structures and an end-to-end statutory verification lifecycle.
@@ -18,19 +19,24 @@
   2. **Module B (School Dossier Pages)**: Adaptive photographic mosaic layout with full gallery lightbox, itemized PKR fee schedules, categorized facilities, admission requirements, persisted campus tour booking, direct admissions inquiries, and spam-protected parent reviews.
   3. **Module C (Registration, Admissions Desk & Verification)**: 5-step onboarding wizard, isolated private document vault upload (`private_uploads/`), representative status tracker & `/school/appointments` desk (manage visits, inquiries, and review replies), plus admin queues (`/admin/applications` and `/admin/reviews` spam/flag moderation).
 - **Strict Separation of Concerns**: Modular monolith architecture decoupling presentation components from typed repository queries and Prisma ORM. Unapproved schools are never exposed to public routes.
+- **Firebase Integration**: Google sign-in, named Firestore database access, user-owned shortlists, school application submission, and private Firebase Storage uploads. The complete Prisma-to-Firestore cutover is still in progress; see the [Firebase Integration Guide](./docs/FIREBASE_INTEGRATION.md).
 
 ---
 
 ## Quick Start (Local Development)
 
 ### 1. Prerequisites
-- Node.js `v18+` (Tested on `v24.11.1`)
+- Node.js `v24.12+` (Firebase SDK requirement; the current workspace uses `v24.11.1`, which may show engine warnings)
 - npm `v10+` (Tested on `11.6.2`)
 
 ### 2. Setup Commands
 ```bash
 # Clone and enter workspace
 cd "d:/schooldekho/School app"
+
+# Configure Firebase Web app settings
+cp .env.example .env.local
+# Fill NEXT_PUBLIC_FIREBASE_API_KEY and NEXT_PUBLIC_FIREBASE_APP_ID
 
 # Install dependencies
 npm install
@@ -48,12 +54,11 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ---
 
-## Interactive Demo Personas
+## Firebase Accounts
 
-SchoolDekho includes a top **Demo Persona Switcher** enabling reviewers to test all three user journeys:
-1. **Parent Persona** (`Dr. Asad Qureshi`): Search schools across Lahore, Karachi, Islamabad, and Rawalpindi, filter by PKR tuition, toggle favorites, and request campus tours.
-2. **School Representative** (`Hamza Tariq`): Access `/school/application`, view live verification progress, switch between institutional filings, and resubmit requested corrections with updated certificates.
-3. **Verification Officer / Admin** (`Tariq Mehmood Khan`): Access `/admin/applications`, inspect private statutory documents, verify or flag individual certificates, and approve or reject applications with mandatory justifications.
+Sign in with Google using the same Firebase project as the Android app. Parent accounts are the default role; a school representative is identified by owned records under `/users/{uid}/schools`, and an administrator is identified by `/admins/{uid}` or the verified bootstrap email.
+
+Firebase sign-in requires a registered **Web app**. Do not put the Android OAuth client ID in `NEXT_PUBLIC_FIREBASE_APP_ID`; see the [Firebase Integration Guide](./docs/FIREBASE_INTEGRATION.md).
 
 ---
 
@@ -65,6 +70,9 @@ npx tsc --noEmit
 
 # Production Build (8/8 routes compiled)
 npm run build
+
+# Validate Firebase schema mappings
+npm run test:schema
 ```
 
 ---

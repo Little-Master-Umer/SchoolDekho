@@ -16,6 +16,7 @@ This document outlines the core runtime and development dependencies utilized in
 | **Animations** | Framer Motion | `11.3.0` | Fluid staggered entrances, hover zooms, status transitions, and modal animations. |
 | **ORM** | Prisma ORM | `5.22.0` | Declarative relational schema, typed query generation, migrations, seeding. |
 | **Database** | SQLite | Built-in | Local development relational database (`prisma/dev.db`). Prepared for PostgreSQL. |
+| **Client Identity & Data** | Firebase JS SDK | `13.5.1` | Google Authentication, named Firestore database, and Firebase Storage integration. |
 | **Form Management**| React Hook Form | `7.52.0` | High-performance uncontrolled form state management. |
 | **Validation** | Zod | `3.23.8` | Schema validation for search queries, onboarding forms, and admin review decisions. |
 | **Execution** | tsx | `4.16.0` | TypeScript execution tool for Prisma database seed script. |
@@ -27,3 +28,4 @@ This document outlines the core runtime and development dependencies utilized in
 - **Modern Evergreen Browsers**: Chrome 90+, Safari 15+, Firefox 90+, Edge 90+.
 - **Mobile Viewports**: Optimized for iOS Safari and Android Chrome from 360px width upwards.
 - **Motion Accessibility**: Supports `prefers-reduced-motion` media query.
+- **Node.js**: `24.12+` is required by the current Firebase SDK dependency tree.

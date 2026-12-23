@@ -6,8 +6,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, AnimatePresence } from "framer-motion";
 import { FullSchoolApplicationSchema, FullSchoolApplicationInput } from "@/lib/validation/school";
-import { submitNewApplicationAction } from "@/app/actions/applicationActions";
 import { useDemoAuth } from "@/components/layout/DemoRoleContext";
+import { createSchoolApplication } from "@/lib/firebase/applicationRepository";
+import {
+  uploadPrivateDocument,
+  uploadSchoolImage,
+} from "@/lib/firebase/storage";
 import {
   CheckCircle2,
   ArrowRight,
@@ -22,11 +26,13 @@ import {
 
 export function MultiStepApplicationForm() {
   const router = useRouter();
-  const { currentUser, setRole } = useDemoAuth();
+  const { currentUser } = useDemoAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [heroImageKey, setHeroImageKey] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Private vault upload state
   const [selectedDocType, setSelectedDocType] = useState("AFFILIATION_CERTIFICATE");
@@ -56,12 +62,14 @@ export function MultiStepApplicationForm() {
       website: "https://example-school.edu.pk",
       address: "",
       city: "Lahore",
+      area: "",
       state: "Punjab",
       pincode: "54000",
+      mapCoordinates: "",
       phone: "+92 300 112 2334",
       email: currentUser.email || "admissions@newschool.edu.pk",
       campusSizeAcres: 8.5,
-      coverImage: "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1600&q=80",
+      coverImage: "",
       minAnnualFee: 280000,
       maxAnnualFee: 540000,
       gradeLevels: [
@@ -71,32 +79,7 @@ export function MultiStepApplicationForm() {
         "Cambridge O-Levels / Matric",
       ],
       facilities: ["Smart Classrooms", "Robotics & AI Lab", "Olympic Swimming Pool", "Auditorium"],
-      documents: [
-        {
-          documentType: "AFFILIATION_CERTIFICATE",
-          title: "Cambridge / FBISE Affiliation Grant Certificate (Sample)",
-          fileName: "affiliation_grant_pakistan.pdf",
-          fileSizeKb: 1450,
-          fileUrl: "private-vault://sample-affiliation-grant-pk.pdf",
-          mimeType: "application/pdf",
-        },
-        {
-          documentType: "NOC_STATE",
-          title: "PEIRA / Provincial Education Dept NOC (Sample)",
-          fileName: "peira_provincial_noc.pdf",
-          fileSizeKb: 2100,
-          fileUrl: "private-vault://sample-peira-noc.pdf",
-          mimeType: "application/pdf",
-        },
-        {
-          documentType: "FIRE_SAFETY_CERT",
-          title: "Rescue 1122 Fire Safety Clearance 2025 (Sample)",
-          fileName: "rescue1122_fire_clearance.pdf",
-          fileSizeKb: 890,
-          fileUrl: "private-vault://sample-rescue1122-clearance.pdf",
-          mimeType: "application/pdf",
-        },
-      ],
+      documents: [],
     },
   });
 
@@ -138,22 +121,20 @@ export function MultiStepApplicationForm() {
 
     setUploadingFile(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("documentType", selectedDocType);
-      formData.append("title", customDocTitle.trim() || file.name);
-
-      const response = await fetch("/api/documents/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || "Upload failed");
-      }
-
-      setValue("documents", [...documents, payload.document], { shouldValidate: true });
+      const uploaded = await uploadPrivateDocument(file, currentUser.id);
+      setValue(
+        "documents",
+        [
+          ...documents,
+          {
+            documentType: selectedDocType,
+            title: customDocTitle.trim() || file.name,
+            ...uploaded,
+            fileUrl: `firebase-storage://${uploaded.storageKey}`,
+          },
+        ],
+        { shouldValidate: true }
+      );
       setCustomDocTitle("");
     } catch (err: any) {
       setUploadError(err.message || "Failed to upload document to private vault.");
@@ -172,6 +153,26 @@ export function MultiStepApplicationForm() {
     setValue("documents", next, { shouldValidate: true });
   };
 
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadError(null);
+    setUploadingImage(true);
+    try {
+      const uploaded = await uploadSchoolImage(file, currentUser.id);
+      setHeroImageKey(uploaded.imageKey);
+      setValue("coverImage", uploaded.downloadUrl, { shouldValidate: true });
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "School cover upload failed."
+      );
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
+  };
+
   const nextStep = async () => {
     let fieldsToValidate: any[] = [];
     if (currentStep === 1) {
@@ -186,7 +187,18 @@ export function MultiStepApplicationForm() {
         "studentTeacherRatio",
       ];
     } else if (currentStep === 2) {
-      fieldsToValidate = ["address", "city", "state", "pincode", "phone", "email", "campusSizeAcres", "coverImage"];
+      fieldsToValidate = [
+        "address",
+        "city",
+        "area",
+        "state",
+        "pincode",
+        "mapCoordinates",
+        "phone",
+        "email",
+        "campusSizeAcres",
+        "coverImage",
+      ];
     } else if (currentStep === 3) {
       fieldsToValidate = ["minAnnualFee", "maxAnnualFee", "gradeLevels", "facilities"];
     } else if (currentStep === 4) {
@@ -202,15 +214,40 @@ export function MultiStepApplicationForm() {
   const prevStep = () => setCurrentStep((prev) => Math.max(prev - 1, 1));
 
   const onSubmit = async (data: FullSchoolApplicationInput) => {
+    if (!currentUser.id) {
+      setSubmissionError("Sign in with Google before submitting a school application.");
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmissionError(null);
 
-    const result = await submitNewApplicationAction(data, "user-rep-demo");
-    setIsSubmitting(false);
+    if (!heroImageKey) {
+      setIsSubmitting(false);
+      setSubmissionError("Upload a campus cover image before submitting.");
+      setCurrentStep(2);
+      return;
+    }
+
+    let result: { success: boolean; error?: string };
+    try {
+      await createSchoolApplication(data, currentUser.id, heroImageKey);
+      result = { success: true };
+    } catch (error) {
+      console.error("School application submission failed:", error);
+      result = {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to submit school application.",
+      };
+    } finally {
+      setIsSubmitting(false);
+    }
 
     if (result.success) {
       setSubmissionSuccess(true);
-      setRole("SCHOOL_REPRESENTATIVE");
     } else {
       setSubmissionError(result.error || "Submission failed. Please check form inputs.");
     }
@@ -490,6 +527,19 @@ export function MultiStepApplicationForm() {
 
                 <div>
                   <label className="text-xs font-semibold text-charcoal-700 block mb-1">
+                    Area / Neighborhood *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. DHA Phase 6"
+                    {...register("area")}
+                    className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3.5 py-2.5 text-xs text-charcoal-900 focus:outline-none"
+                  />
+                  {errors.area && <p className="text-[11px] text-red-600 mt-1">{errors.area.message}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
                     Province / Region *
                   </label>
                   <input
@@ -499,6 +549,19 @@ export function MultiStepApplicationForm() {
                     className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3.5 py-2.5 text-xs text-charcoal-900 focus:outline-none"
                   />
                   {errors.state && <p className="text-[11px] text-red-600 mt-1">{errors.state.message}</p>}
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-charcoal-700 block mb-1">
+                    Map Coordinates (latitude, longitude) *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 31.5204, 74.3587"
+                    {...register("mapCoordinates")}
+                    className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3.5 py-2.5 text-xs text-charcoal-900 focus:outline-none"
+                  />
+                  {errors.mapCoordinates && <p className="text-[11px] text-red-600 mt-1">{errors.mapCoordinates.message}</p>}
                 </div>
 
                 <div>
@@ -553,14 +616,17 @@ export function MultiStepApplicationForm() {
 
                 <div className="sm:col-span-2">
                   <label className="text-xs font-semibold text-charcoal-700 block mb-1">
-                    Primary Campus Photographic Cover URL *
+                    Primary Campus Photograph *
                   </label>
                   <input
-                    type="url"
-                    placeholder="https://images.unsplash.com/..."
-                    {...register("coverImage")}
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingImage}
+                    onChange={handleCoverUpload}
                     className="w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3.5 py-2.5 text-xs text-charcoal-900 focus:outline-none"
                   />
+                  {uploadingImage && <p className="text-[11px] text-charcoal-600 mt-1">Uploading campus photograph…</p>}
+                  {heroImageKey && <p className="text-[11px] text-forest-800 mt-1">Campus image uploaded.</p>}
                   {errors.coverImage && <p className="text-[11px] text-red-600 mt-1">{errors.coverImage.message}</p>}
                 </div>
               </div>
@@ -702,7 +768,7 @@ export function MultiStepApplicationForm() {
               <div className="space-y-3">
                 {documents.map((doc, idx) => (
                   <div
-                    key={`${doc.fileUrl}-${idx}`}
+                    key={`${doc.storageKey}-${idx}`}
                     className="p-4 rounded-xl bg-ivory-100 border border-ivory-300 flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-3 min-w-0">

@@ -6,7 +6,7 @@ import { HeroSearch } from "@/components/discovery/HeroSearch";
 import { SchoolCard } from "@/components/discovery/SchoolCard";
 import { ShieldCheck, Compass, CheckCircle2, ArrowRight, Building, Sparkles, Award, Eye, FileText, Calendar } from "lucide-react";
 
-export const revalidate = 60; // ISR cache
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const [featuredSchools, cities, allApproved] = await Promise.all([

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Send, CheckCircle2, RotateCcw, Upload, FileText, AlertCircle } from "lucide-react";
 import { resubmitCorrectionsAction } from "@/app/actions/applicationActions";
+import { uploadPrivateDocument } from "@/lib/firebase/storage";
 
 interface CorrectionBannerProps {
   schoolId: string;
@@ -33,6 +34,7 @@ export function CorrectionBanner({
     title: string;
     fileName: string;
     fileSizeKb: number;
+    storageKey: string;
     fileUrl: string;
     mimeType: string;
   } | null>(null);
@@ -48,19 +50,14 @@ export function CorrectionBanner({
     setUploading(true);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("documentType", "FIRE_SAFETY_CERT");
-      formData.append("title", `Updated Compliance Document - ${file.name}`);
-
-      const res = await fetch("/api/documents/upload", {
-        method: "POST",
-        body: formData,
+      const uploaded = await uploadPrivateDocument(file, userId);
+      const storageKey = uploaded.storageKey;
+      setUploadedDoc({
+        documentType: "FIRE_SAFETY_CERT",
+        title: `Updated Compliance Document - ${file.name}`,
+        ...uploaded,
+        fileUrl: `firebase-storage://${storageKey}`,
       });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || "Upload failed");
-
-      setUploadedDoc(payload.document);
     } catch (err: any) {
       setError(err.message || "Failed to upload replacement certificate.");
     } finally {

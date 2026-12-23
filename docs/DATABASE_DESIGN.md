@@ -1,6 +1,8 @@
 # Database Design — SchoolDekho
 
-SchoolDekho uses **Prisma ORM** with a local **SQLite** database (`prisma/dev.db`) for development, with a cleanly decoupled architecture ready for production PostgreSQL migration.
+SchoolDekho currently has a **hybrid persistence layer**. Firebase is used for Google Authentication, the Android-shared named Firestore database, approved-school discovery, user shortlists, representative school submissions, and Firebase Storage. Several older administration, review, tour, and inquiry workflows still use Prisma with local SQLite (`prisma/dev.db`) and have not yet been migrated.
+
+The Firestore paths, field mapping, and cutover boundary are documented in [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md).
 
 ---
 
@@ -17,9 +19,16 @@ SchoolDekho uses **Prisma ORM** with a local **SQLite** database (`prisma/dev.db
 - **Prisma Client Singleton** (`lib/prisma.ts`):
   Initializes a single instance of `PrismaClient` cached on Node's `globalThis` to prevent connection exhaustion during Next.js hot module reloading.
 
----
+## 2. Firebase Named Database
 
-## 2. Models & Relational Architecture
+- **Project**: `gen-lang-client-0950879487`.
+- **Database ID**: `ai-studio-android-schoolde-5c478eee-9ead-4c87-b9c6-cfc8fdc936ed` (never `(default)`).
+- **Private source records**: `/users/{uid}/schools/{schoolId}` and the per-user child collections described in `firestore.rules`.
+- **Public directory**: approved records are mirrored to `/schools/{schoolId}` without private document metadata or administrative notes.
+- **Validation**: `lib/firebase/schoolSchema.ts` maps and validates the web application shape. `firestore.rules` validates persisted fields and `storage.rules` protects uploaded documents.
+- **Credentials**: Web Firebase settings are read from `.env.local`; no service-account credential is used or checked in.
+
+## 3. Legacy Prisma Models & Relational Architecture
 
 The schema defines 11 relational models:
 
@@ -37,7 +46,7 @@ The schema defines 11 relational models:
 
 ---
 
-## 3. Data Integrity & Transactions
+## 4. Legacy Prisma Data Integrity & Transactions
 
 All consequential multi-step database mutations use `prisma.$transaction`:
 - **Application Submission**: Creates `School`, `SchoolMembership`, `SchoolCampus`, `SchoolFee` (base tiers), `SchoolGradeOffering`, `SchoolFacility`, `SchoolDocument` references, and initial `ApplicationStatusHistory` atomically. If any document reference fails, the entire application rolls back.
@@ -45,7 +54,7 @@ All consequential multi-step database mutations use `prisma.$transaction`:
 
 ---
 
-## 4. SQLite to PostgreSQL Production Migration Plan
+## 5. SQLite to PostgreSQL Production Migration Plan
 
 When deploying to a production serverless or containerized environment (e.g., AWS, Vercel with Neon/Supabase):
 

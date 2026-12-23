@@ -1,60 +1,22 @@
 # File Storage Architecture — SchoolDekho
 
-This document details the handling of institutional certificates, document validation, local simulation, and the cloud production storage architecture.
+SchoolDekho uses the Firebase Storage bucket associated with the Android Firebase project for campus images and private verification documents.
 
----
+## 1. Verification Document Uploads
 
-## 1. Document Lifecycle & Validation
+The registration and correction forms validate files in the browser before uploading:
 
-When a school representative registers an institution via `/school/register`:
+- Accepted MIME types: PDF, JPEG, PNG.
+- Maximum file size: 10 MiB.
+- Storage path: `private-documents/{uid}/{generatedFileName}`.
+- Firestore stores only `docType`, `fileName`, `fileSizeKb`, `status`, optional `flagNote`, and the private `storageKey`. It does not store a download URL.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Rep as School Representative
-    participant Client as MultiStepApplicationForm
-    participant Action as applicationActions.ts
-    participant Vault as Private Vault Adapter
-    participant DB as Prisma (SchoolDocument)
+`storage.rules` restricts reads to the owning user or an administrator and validates upload size/type. Firebase download URLs must not be copied into public school records. The Prisma-backed admin dossier has not yet been migrated to retrieve these files through authenticated Firebase Storage reads.
 
-    Rep->>Client: Selects Affiliation / Fire NOC file (PDF, JPG, PNG)
-    Client->>Client: Validates MIME & Size (<= 10 MB)
-    Client->>Action: POST /api/documents/upload (multipart/form-data)
-    Action->>Vault: Writes file to private_uploads/ (outside public/)
-    Vault-->>Client: Returns metadata & private-vault:// key
-    Client->>Action: Submits form via applicationActions.ts (Zod validated)
-    Action->>DB: Records filename, size, type, and vault key in SchoolDocument
-    DB-->>Action: Record persisted with status PENDING
-    Action-->>Client: Returns confirmation
-```
+## 2. Campus Images
 
-### Validation Constraints:
-- **Permitted MIME Types**: `application/pdf`, `image/jpeg`, `image/png`.
-- **Maximum File Size**: 10 Megabytes (10,240 KB) per certificate.
-- **Mandatory Minimum**: Every application must include at least 1 verified statutory document.
+Campus images are uploaded to `school-images/{uid}/{imageKey}`. The image key is stored in `heroImageKey` and `galleryImageKeys`; public school mirrors expose only those public image keys. Reads are public because approved profile photos are public content.
 
----
+## 3. Rules Deployment
 
-## 2. Local Development Approach
-
-- In development, `POST /api/documents/upload` validates uploaded certificates (MIME type & size) and writes files to `private_uploads/`, which sits outside Next.js's `public/` static directory so files are never directly downloadable via URL.
-- Only metadata and opaque references (`private-vault://<uuid>-<filename>`) are persisted in `SchoolDocument`.
-- Document references are returned only within administrative dossier queries (`getApplicationDossierById`).
-- Note: Local disk storage in `private_uploads/` is for local development only and is not suitable for ephemeral serverless production hosting.
-
----
-
-## 3. Production Cloud Storage Blueprint (AWS S3 / Cloudflare R2)
-
-In production, local storage references will be replaced with an S3-compatible private object store:
-
-1. **Bucket Configuration**:
-   - S3 Bucket with `Block all public access` enabled.
-   - Server-Side Encryption with AWS KMS (SSE-KMS).
-2. **Upload Flow**:
-   - Client requests a pre-signed `PUT` URL with a 5-minute expiry.
-   - Client uploads directly to S3 via HTTP `PUT`.
-   - Client confirms upload to Server Action with S3 key.
-3. **Admin Retrieval Flow**:
-   - When an auditor opens `/admin/applications/[id]`, the server requests an expiring pre-signed `GET` URL (10-minute TTL).
-   - The browser opens the pre-signed link directly, keeping S3 credentials strictly server-side.
+The deployment mapping in `firebase.json` assigns `storage.rules` to the project's default Storage bucket. Before deploying `firestore.rules` or `storage.rules`, verify the admin/representative permissions against the Android client and test the Firestore rules in the Firebase Emulator Suite. The current security files are not deployed automatically by the application.

@@ -23,6 +23,7 @@ Welcome to the definitive documentation library for **SchoolDekho**, the premium
 | Document | Description |
 | :--- | :--- |
 | [DATABASE_DESIGN.md](file:///d:/schooldekho/School%20app/docs/DATABASE_DESIGN.md) | SQLite local configuration, Prisma ORM schema design, transactions, and PostgreSQL migration plan. |
+| [FIREBASE_INTEGRATION.md](./FIREBASE_INTEGRATION.md) | Named Firestore database, Android-compatible school mapping, rules, Storage paths, and current migration boundary. |
 | [DATA_MODEL.md](file:///d:/schooldekho/School%20app/docs/DATA_MODEL.md) | Entity relationship diagrams (Mermaid), field-level definitions, indexes, and constraints. |
 | [API_AND_SERVER_ACTIONS.md](file:///d:/schooldekho/School%20app/docs/API_AND_SERVER_ACTIONS.md) | Server Actions, typed repositories, signature contracts, and revalidation logic. |
 | [VALIDATION_RULES.md](file:///d:/schooldekho/School%20app/docs/VALIDATION_RULES.md) | Zod validation rules for discovery parameters, multi-step onboarding, and administrative decisions. |
@@ -34,7 +35,7 @@ Welcome to the definitive documentation library for **SchoolDekho**, the premium
 
 | Document | Description |
 | :--- | :--- |
-| [AUTHENTICATION_AND_AUTHORIZATION.md](file:///d:/schooldekho/School%20app/docs/AUTHENTICATION_AND_AUTHORIZATION.md) | Role-based access control (`PARENT`, `SCHOOL_REPRESENTATIVE`, `PLATFORM_ADMIN`) and demo session management. |
+| [AUTHENTICATION_AND_AUTHORIZATION.md](file:///d:/schooldekho/School%20app/docs/AUTHENTICATION_AND_AUTHORIZATION.md) | Firebase Google sign-in, role lookup, ID-token session cookie, and Firestore access boundaries. |
 | [SECURITY.md](file:///d:/schooldekho/School%20app/docs/SECURITY.md) | Threat models, statutory document protection, SSR data sanitization, and production security checklist. |
 
 ---
