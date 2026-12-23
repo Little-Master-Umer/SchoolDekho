@@ -1,0 +1,291 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id                    String                 @id @default(cuid())
+  email                 String                 @unique
+  name                  String
+  phone                 String?
+  role                  String                 @default("PARENT") // PARENT, SCHOOL_REPRESENTATIVE, PLATFORM_ADMIN
+  designation           String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  memberships           SchoolMembership[]
+  reviews               VerificationReview[]   @relation("AdminReviews")
+  statusChanges         ApplicationStatusHistory[] @relation("UserStatusChanges")
+  schoolReviews         SchoolReview[]         @relation("ParentSchoolReviews")
+  moderatedReviews      SchoolReview[]         @relation("AdminModeratedReviews")
+  reviewFlags           ReviewFlag[]           @relation("UserReviewFlags")
+  appointments          CampusAppointment[]    @relation("ParentAppointments")
+  inquiries             SchoolInquiry[]        @relation("ParentInquiries")
+}
+
+model School {
+  id                    String                 @id @default(cuid())
+  slug                  String                 @unique
+  name                  String
+  tagline               String
+  description           String
+  schoolType            String                 // DAY, BOARDING, DAY_BOARDING
+  genderPolicy          String                 @default("CO_ED") // CO_ED, BOYS_ONLY, GIRLS_ONLY
+  boardCurriculum       String                 // CBSE, ICSE, IB, CAMBRIDGE, STATE_BOARD
+  establishedYear       Int
+  studentTeacherRatio   String                 @default("15:1")
+  campusSizeAcres       Float                  @default(5.0)
+  academicSession       String                 @default("April to March")
+  
+  coverImage            String
+  logoImage             String?
+  
+  address               String
+  city                  String
+  state                 String
+  pincode               String
+  latitude              Float?
+  longitude             Float?
+  
+  phone                 String
+  email                 String
+  website               String?
+  brochureUrl           String?
+  
+  // Status Lifecycle: DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, ACTION_REQUIRED, REJECTED, SUSPENDED
+  status                String                 @default("DRAFT")
+  isFeatured            Boolean                @default(false)
+  minAnnualFee          Int                    @default(0)
+  maxAnnualFee          Int                    @default(0)
+  
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  campus                SchoolCampus?
+  memberships           SchoolMembership[]
+  documents             SchoolDocument[]
+  reviews               VerificationReview[]
+  fees                  SchoolFee[]
+  facilities            SchoolFacility[]
+  gradeOfferings        SchoolGradeOffering[]
+  images                SchoolImage[]
+  statusHistory         ApplicationStatusHistory[]
+  parentReviews         SchoolReview[]
+  appointments          CampusAppointment[]
+  inquiries             SchoolInquiry[]
+}
+
+model SchoolCampus {
+  id                    String                 @id @default(cuid())
+  schoolId              String                 @unique
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  
+  totalAreaAcres        Float?
+  smartClassrooms       Int?                   @default(0)
+  laboratoriesCount     Int?                   @default(0)
+  libraryBookCount      Int?                   @default(0)
+  sportsGrounds         String?
+  medicalFacility       String?
+  transportFleet        String?
+  securityDetails       String?
+  virtualTourUrl        String?
+}
+
+model SchoolMembership {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  userId                String
+  role                  String                 @default("PRINCIPAL") // PRINCIPAL, DIRECTOR, ADMISSIONS_HEAD, REPRESENTATIVE
+  createdAt             DateTime               @default(now())
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, userId])
+}
+
+model SchoolDocument {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  documentType          String                 // AFFILIATION_CERTIFICATE, NOC_STATE, FIRE_SAFETY_CERT, LAND_REGISTRATION, AUDITED_BALANCE_SHEET
+  title                 String
+  fileName              String
+  fileUrl               String                 // Internal safe storage reference, never publicly leaked
+  fileSizeKb            Int
+  mimeType              String                 @default("application/pdf")
+  verificationStatus    String                 @default("PENDING") // PENDING, VERIFIED, REJECTED
+  rejectionReason       String?
+  uploadedAt            DateTime               @default(now())
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model VerificationReview {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  reviewerId            String
+  decision              String                 // APPROVED, REJECTED, ACTION_REQUIRED, SUSPENDED
+  reason                String?                // Mandatory for REJECTED and ACTION_REQUIRED
+  internalNotes         String?
+  createdAt             DateTime               @default(now())
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  reviewer              User                   @relation("AdminReviews", fields: [reviewerId], references: [id])
+}
+
+model SchoolFee {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  gradeLevel            String                 // Pre-Primary, Primary (Grade 1-5), Middle (Grade 6-8), Secondary (Grade 9-10), Senior Secondary (Grade 11-12)
+  annualTuition         Int
+  admissionFee          Int                    @default(0)
+  securityDeposit       Int                    @default(0)
+  transportationAnnual  Int?                   @default(0)
+  mealsAnnual           Int?                   @default(0)
+  feeFrequency          String                 @default("QUARTERLY") // ANNUAL, QUARTERLY, MONTHLY
+  notes                 String?
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model SchoolFacility {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  name                  String
+  category              String                 // ACADEMICS, SPORTS, INFRASTRUCTURE, SAFETY, ARTS, WELLNESS
+  icon                  String?
+  isHighlighted         Boolean                @default(false)
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model SchoolGradeOffering {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  gradeLevel            String                 // Nursery, LKG, UKG, Grade 1 ... Grade 12
+  minAgeYears           Int?
+  seatsAvailable        Int?
+  admissionStatus       String                 @default("OPEN") // OPEN, WAITLIST, CLOSED
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model SchoolImage {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  url                   String
+  caption               String?
+  category              String                 @default("CAMPUS") // CAMPUS, CLASSROOM, SPORTS, LIBRARY, LABS, ARTS
+  displayOrder          Int                    @default(0)
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model ApplicationStatusHistory {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  fromStatus            String?
+  toStatus              String
+  changedByUserId       String?
+  reason                String?
+  createdAt             DateTime               @default(now())
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  changedBy             User?                  @relation("UserStatusChanges", fields: [changedByUserId], references: [id])
+}
+
+model SchoolReview {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  authorUserId          String?
+  authorName            String
+  authorRelation        String                 @default("PARENT") // PARENT, ALUMNI, GUARDIAN
+  childGrade            String?
+  rating                Int                    // 1 to 5
+  title                 String
+  comment               String
+  // Status Lifecycle: PENDING, APPROVED, FLAGGED, SPAM, REJECTED
+  status                String                 @default("PENDING")
+  isVerifiedParent      Boolean                @default(false)
+  helpfulCount          Int                    @default(0)
+  flagCount             Int                    @default(0)
+  spamScore             Int                    @default(0) // 0 to 100 heuristic risk score
+  spamReasons           String?                // Comma-separated automated detection signals
+  moderationNotes       String?
+  moderatedByUserId     String?
+  moderatedAt           DateTime?
+  schoolReply           String?
+  schoolRepliedAt       DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  author                User?                  @relation("ParentSchoolReviews", fields: [authorUserId], references: [id], onDelete: SetNull)
+  moderatedBy           User?                  @relation("AdminModeratedReviews", fields: [moderatedByUserId], references: [id], onDelete: SetNull)
+  flags                 ReviewFlag[]
+}
+
+model ReviewFlag {
+  id                    String                 @id @default(cuid())
+  reviewId              String
+  reportedByUserId      String?
+  reporterName          String?
+  reason                String                 // SPAM, FAKE_REVIEW, OFFENSIVE, ADVERTISING, INACCURATE
+  details               String?
+  resolved              Boolean                @default(false)
+  createdAt             DateTime               @default(now())
+
+  review                SchoolReview           @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reportedBy            User?                  @relation("UserReviewFlags", fields: [reportedByUserId], references: [id], onDelete: SetNull)
+}
+
+model CampusAppointment {
+  id                    String                 @id @default(cuid())
+  referenceCode         String                 @unique
+  schoolId              String
+  parentUserId          String?
+  parentName            String
+  parentEmail           String
+  parentPhone           String
+  childName             String?
+  targetGrade           String
+  preferredWindow       String
+  preferredDate         String
+  confirmedSlot         String?
+  notes                 String?
+  // Status Lifecycle: REQUESTED, CONFIRMED, RESCHEDULED, COMPLETED, CANCELLED
+  status                String                 @default("REQUESTED")
+  schoolResponseNote    String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  parent                User?                  @relation("ParentAppointments", fields: [parentUserId], references: [id], onDelete: SetNull)
+}
+
+model SchoolInquiry {
+  id                    String                 @id @default(cuid())
+  schoolId              String
+  parentUserId          String?
+  parentName            String
+  parentEmail           String
+  parentPhone           String?
+  subject               String
+  message               String
+  // Status Lifecycle: OPEN, RESPONDED, CLOSED
+  status                String                 @default("OPEN")
+  responseText          String?
+  respondedAt           DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  school                School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  parent                User?                  @relation("ParentInquiries", fields: [parentUserId], references: [id], onDelete: SetNull)
+}
