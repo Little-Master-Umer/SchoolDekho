@@ -60,7 +60,7 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 | Command | Description |
 | :--- | :--- |
 | `npm run dev` | Starts local Next.js development server with hot reload at `http://localhost:3000`. |
-| `npm run build` | Compiles an optimized production build of all 8 routes. |
+| `npm run build` | Regenerates Prisma Client, then compiles the optimized production build. |
 | `npm run start` | Starts production server using compiled `.next` artifacts. |
 | `npm run db:seed` | Re-seeds the SQLite database idempotently using `tsx prisma/seed.ts`. |
 | `npm run test:schema` | Tests validation/mapping of Web school applications to the Firestore contract. |
