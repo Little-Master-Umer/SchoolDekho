@@ -201,7 +201,8 @@ export function CompareView({ allSchools }: CompareViewProps) {
                 </td>
                 {selectedSchools.map((s) => (
                   <td key={s.id} className="p-4 border-l border-ivory-200 text-charcoal-800">
-                    {s.schoolType.replace("_", " ")} • {s.genderPolicy.replace("_", " ")}
+                    {s.schoolType.replace("_", " ")} •{" "}
+                    {s.genderPolicy?.replace("_", " ") ?? "Not specified"}
                   </td>
                 ))}
               </tr>

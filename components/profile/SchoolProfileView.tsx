@@ -195,7 +195,9 @@ export function SchoolProfileView({
                 <span className="text-base font-bold font-serif text-forest-950 mt-0.5 block">
                   {school.schoolType.replace("_", " ")}
                 </span>
-                <span className="text-[11px] text-charcoal-600">{school.genderPolicy.replace("_", " ")}</span>
+                <span className="text-[11px] text-charcoal-600">
+                  {school.genderPolicy?.replace("_", " ") ?? "Not specified"}
+                </span>
               </div>
             </div>
           </section>
