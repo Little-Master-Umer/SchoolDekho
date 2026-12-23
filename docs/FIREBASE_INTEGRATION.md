@@ -57,6 +57,7 @@ The map and photo fields are collected/uploaded before submission. The school re
 - Public school images: `school-images/{ownerUid}/{imageKey}`. Reads are public because these assets are part of approved school profiles.
 - Verification documents: `private-documents/{uid}/{generatedFileName}`. Reads are restricted to the owning UID or an admin; uploads are limited to PDF/JPEG/PNG and 10 MB.
 - Firestore stores the private document key, not a Firebase download URL. Do not copy private Storage URLs into the public school mirror.
+- If a public image object is missing, discovery logs a warning and uses the shared campus fallback image so server-rendered school pages remain available. Other Storage errors still surface.
 
 ## Current Cutover Boundary
 

@@ -11,6 +11,7 @@ import {
   getFirebaseDatabase,
   getFirebaseStorage,
 } from "@/lib/firebase/client";
+import { FALLBACK_CAMPUS_IMAGE } from "@/lib/images";
 import { z } from "zod";
 import {
   PublicSchoolRecord,
@@ -74,6 +75,32 @@ function splitArea(area: string): { area: string; state: string } {
   };
 }
 
+function isMissingStorageObject(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "storage/object-not-found"
+  );
+}
+
+async function getSchoolImageUrl(
+  schoolId: string,
+  ownerUid: string,
+  imageKey: string
+): Promise<string> {
+  try {
+    return await getDownloadURL(
+      ref(getFirebaseStorage(), `school-images/${ownerUid}/${imageKey}`)
+    );
+  } catch (error) {
+    if (!isMissingStorageObject(error)) throw error;
+    console.warn(
+      `Campus image ${imageKey} for school ${schoolId} is missing; using the fallback image.`
+    );
+    return FALLBACK_CAMPUS_IMAGE;
+  }
+}
+
 async function mapPublicSchool(
   snapshot: QueryDocumentSnapshot<DocumentData>
 ): Promise<SchoolView> {
@@ -83,13 +110,12 @@ async function mapPublicSchool(
     createdAt: readTimestamp(raw.createdAt, "createdAt"),
     updatedAt: readTimestamp(raw.updatedAt, "updatedAt"),
   });
-  const storage = getFirebaseStorage();
   const imageKeys = Array.from(
     new Set([school.heroImageKey, ...school.galleryImageKeys])
   );
   const imageUrls = await Promise.all(
     imageKeys.map((imageKey) =>
-      getDownloadURL(ref(storage, `school-images/${school.ownerUid}/${imageKey}`))
+      getSchoolImageUrl(snapshot.id, school.ownerUid, imageKey)
     )
   );
   const urlsByKey = new Map(

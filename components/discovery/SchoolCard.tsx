@@ -15,10 +15,8 @@ import {
   Check,
 } from "lucide-react";
 import { formatCurrencyPKR } from "@/lib/utils";
+import { FALLBACK_CAMPUS_IMAGE } from "@/lib/images";
 import { useDemoAuth } from "@/components/layout/DemoRoleContext";
-
-const FALLBACK_CAMPUS_IMAGE =
-  "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1600&q=80";
 
 export interface SchoolCardProps {
   id: string;
